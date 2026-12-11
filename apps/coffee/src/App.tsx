@@ -4,6 +4,7 @@ import { seedRecipes } from './data/recipes';
 import { defaultFilters, filterRecipes, groupRecipes, hasActiveFilters, isFavoriteFamily, recentRecipes } from './lib/filter';
 import { KEYS, STORAGE_ERROR_EVENT } from './lib/storage';
 import { lastMigrationCount } from './lib/migrate';
+import { CalculatorSheet } from './components/CalculatorSheet';
 import { useServiceWorkerUpdate } from './hooks/useServiceWorkerUpdate';
 import { isBean, isBrewLog, isRecipe, sanitizeList } from './lib/validate';
 
@@ -46,6 +47,7 @@ type Sheet =
   | { kind: 'detail'; id: string }
   | { kind: 'form'; id: string | null }
   | { kind: 'settings' }
+  | { kind: 'calc' }
   | {
       kind: 'log';
       recipeId: string;
@@ -98,6 +100,9 @@ export default function App() {
 
   const favorites = useMemo(() => new Set(favoriteIds), [favoriteIds]);
   const allRecipes = useMemo(() => [...seedRecipes, ...customRecipes], [customRecipes]);
+  /** 계산기로 만든, 저장하지 않은 레시피. 목록에는 없고 상세·기록에서만 찾는다 */
+  const [calcRecipe, setCalcRecipe] = useState<Recipe | null>(null);
+  const lookupRecipes = useMemo(() => (calcRecipe ? [...allRecipes, calcRecipe] : allRecipes), [allRecipes, calcRecipe]);
   const visible = useMemo(() => filterRecipes(allRecipes, filters, favorites), [allRecipes, filters, favorites]);
   const groups = useMemo(() => groupRecipes(visible, favorites), [visible, favorites]);
   const filtering = hasActiveFilters(filters);
@@ -163,14 +168,14 @@ export default function App() {
     if (data.beans?.length) setBeans((prev) => merge(prev, data.beans));
   };
 
-  const detailRecipe = sheet?.kind === 'detail' ? allRecipes.find((r) => r.id === sheet.id) : undefined;
+  const detailRecipe = sheet?.kind === 'detail' ? lookupRecipes.find((r) => r.id === sheet.id) : undefined;
   /**
    * 기록 폼이 기대는 레시피. 레시피가 지워졌어도 기록은 남고 고칠 수 있어야 하므로,
    * 없으면 기록에 복사돼 있던 값으로 껍데기를 만든다.
    */
   const logSheetRecipe = (() => {
     if (sheet?.kind !== 'log') return undefined;
-    const found = allRecipes.find((r) => r.id === sheet.recipeId);
+    const found = lookupRecipes.find((r) => r.id === sheet.recipeId);
     if (found) return found;
     const log = sheet.logId ? brewLogs.find((l) => l.id === sheet.logId) : undefined;
     if (!log) return undefined;
@@ -190,7 +195,7 @@ export default function App() {
     };
     return stub;
   })();
-  const logReturnsToDetail = sheet?.kind === 'log' && sheet.returnTo === 'detail' && allRecipes.some((r) => r.id === sheet.recipeId);
+  const logReturnsToDetail = sheet?.kind === 'log' && sheet.returnTo === 'detail' && lookupRecipes.some((r) => r.id === sheet.recipeId);
   const editingRecipe = sheet?.kind === 'form' && sheet.id ? allRecipes.find((r) => r.id === sheet.id) : undefined;
   const sibling =
     detailRecipe?.family !== undefined
@@ -314,6 +319,24 @@ export default function App() {
           />
         </div>
 
+        {/* 원두량 계산기 — 원두 g 만 넣으면 안스타 기준 레시피. 조건을 걸면 숨긴다(최근 내린과 같이) */}
+        {!filtering && (
+          <button
+            type="button"
+            onClick={() => setSheet({ kind: 'calc' })}
+            className="mt-3 flex w-full items-center gap-2.5 rounded-2xl border border-line bg-card px-3.5 py-2.5 text-left shadow-card transition hover:border-line-strong"
+          >
+            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-crema-soft text-crema-deep" aria-hidden="true">
+              <Icon name="scale" size={16} />
+            </span>
+            <span className="min-w-0 flex-1 truncate text-sm">
+              <span className="font-bold text-ink">레시피 계산기</span>
+              <span className="ml-1.5 text-ink-soft">원두 g 만 넣으면 · 안스타 기준</span>
+            </span>
+            <Icon name="chevron" size={16} className="shrink-0 text-ink-faint" />
+          </button>
+        )}
+
         {/* 최근 내린 레시피 — 한 번 탭으로 상세·타이머까지 */}
         {recent.length > 0 && (
           <section aria-label="최근 내린 레시피" className="mt-5">
@@ -425,6 +448,17 @@ export default function App() {
               fallbackAnchor={fallbackAnchor}
             />
           }
+        />
+      )}
+
+      {sheet?.kind === 'calc' && (
+        <CalculatorSheet
+          onClose={() => setSheet(null)}
+          onBrew={(recipe) => {
+            setCalcRecipe(recipe);
+            setSheet({ kind: 'detail', id: recipe.id });
+          }}
+          onSave={(recipe) => saveRecipe({ ...recipe, id: `custom-${Date.now().toString(36)}`, custom: true })}
         />
       )}
 
