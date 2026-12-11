@@ -74,6 +74,11 @@
   --color-ice-soft: #dee9ef;
   --color-sage: #46703f;
   --color-sage-soft: #e1ecdc;
+  /* 차 — 말차에 푸른빛을 조금 섞은 색(두호 2026-12-11). 차 탭·차 레시피 강조에만. 대비: card 5.9, canvas 5.1, deep/soft 7.5 */
+  --color-tea: #2f6b5e;
+  --color-tea-deep: #1f4f45;
+  --color-tea-soft: #dcebe5;
+  --color-on-tea: #fff8ef;
   --color-danger: #a0362b;
   --color-danger-soft: #f6ddd8;
 
@@ -155,6 +160,10 @@
     --color-ice-soft: #1d2a3d;
     --color-sage: #9cc690;
     --color-sage-soft: #22301f;
+    --color-tea: #8ccfba;
+    --color-tea-deep: #b3e4d4;
+    --color-tea-soft: #1d302c;
+    --color-on-tea: #16251f;
     --color-danger: #f08a7e;
     --color-danger-soft: #3d1f1d;
     --color-ill-line: #a99c9d;
@@ -205,6 +214,10 @@
       --color-ice-soft: #1d2a3d;
       --color-sage: #9cc690;
       --color-sage-soft: #22301f;
+      --color-tea: #8ccfba;
+      --color-tea-deep: #b3e4d4;
+      --color-tea-soft: #1d302c;
+      --color-on-tea: #16251f;
       --color-danger: #f08a7e;
       --color-danger-soft: #3d1f1d;
       --color-ill-line: #a99c9d;

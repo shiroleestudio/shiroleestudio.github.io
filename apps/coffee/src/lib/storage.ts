@@ -95,4 +95,5 @@ export const KEYS = {
   activeBean: 'activeBean',
   theme: 'theme',
   pourMotion: 'pourMotion',
+  teaRecipes: 'teaRecipes',
 } as const;

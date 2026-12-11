@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import type { Bean, BrewLog, Filters, Recipe } from './types';
+import type { Bean, BrewLog, Filters, Recipe, TeaRecipe } from './types';
 import { seedRecipes } from './data/recipes';
 import { defaultFilters, filterRecipes, groupRecipes, hasActiveFilters, isFavoriteFamily, recentRecipes } from './lib/filter';
 import { KEYS, STORAGE_ERROR_EVENT } from './lib/storage';
 import { lastMigrationCount } from './lib/migrate';
-import { CalculatorSheet } from './components/CalculatorSheet';
+import { CalculatorView } from './components/CalculatorView';
+import { TeaView } from './components/TeaView';
 import { useServiceWorkerUpdate } from './hooks/useServiceWorkerUpdate';
-import { isBean, isBrewLog, isRecipe, sanitizeList } from './lib/validate';
+import { isBean, isBrewLog, isRecipe, isTeaRecipe, sanitizeList } from './lib/validate';
 
 /** 저장 데이터 중 모양이 깨져 걸러낸 항목 수. 0 이 아니면 배너로 알린다 */
 let droppedOnLoad = 0;
@@ -17,6 +18,11 @@ const keepRecipes = (raw: unknown): Recipe[] => {
 };
 const keepLogs = (raw: unknown): BrewLog[] => {
   const r = sanitizeList(raw, isBrewLog);
+  droppedOnLoad += r.dropped;
+  return r.items;
+};
+const keepTeas = (raw: unknown): TeaRecipe[] => {
+  const r = sanitizeList(raw, isTeaRecipe);
   droppedOnLoad += r.dropped;
   return r.items;
 };
@@ -47,7 +53,6 @@ type Sheet =
   | { kind: 'detail'; id: string }
   | { kind: 'form'; id: string | null }
   | { kind: 'settings' }
-  | { kind: 'calc' }
   | {
       kind: 'log';
       recipeId: string;
@@ -59,7 +64,7 @@ type Sheet =
   | null;
 
 export default function App() {
-  const [view, setView] = useState<View>('recipes');
+  const [view, setView] = useState<View>('calc');
   const [filters, setFilters] = useState<Filters>(defaultFilters);
   const [sheet, setSheet] = useState<Sheet>(null);
 
@@ -69,6 +74,7 @@ export default function App() {
   const [soundOn, setSoundOn] = usePersistentState<boolean>(KEYS.soundOn, true);
   const [brewLogs, setBrewLogs] = usePersistentState<BrewLog[]>(KEYS.brewLogs, [], keepLogs);
   const [beans, setBeans] = usePersistentState<Bean[]>(KEYS.beans, [], keepBeans);
+  const [teas, setTeas] = usePersistentState<TeaRecipe[]>(KEYS.teaRecipes, [], keepTeas);
   // 첫 렌더에서 걸러낸 수를 고정해 둔다 (이후 저장은 앱이 만든 값이라 깨질 일이 없다)
   const [dropped] = useState(() => droppedOnLoad);
   const [migrated, setMigrated] = useState(lastMigrationCount);
@@ -155,7 +161,7 @@ export default function App() {
     });
 
   /** 백업 불러오기 — 같은 id 는 덮어쓰고 나머지는 합친다 */
-  const importBackup = (data: { recipes?: Recipe[]; logs?: BrewLog[]; beans?: Bean[] }) => {
+  const importBackup = (data: { recipes?: Recipe[]; logs?: BrewLog[]; beans?: Bean[]; teas?: TeaRecipe[] }) => {
     const merge = <T extends { id: string }>(prev: T[], incoming: T[] | undefined): T[] => {
       if (!incoming?.length) return prev;
       const byId = new Map(prev.map((x) => [x.id, x]));
@@ -166,6 +172,7 @@ export default function App() {
       setCustomRecipes((prev) => merge(prev, data.recipes!.map((r) => ({ ...r, custom: true }))));
     if (data.logs?.length) setBrewLogs((prev) => merge(prev, data.logs));
     if (data.beans?.length) setBeans((prev) => merge(prev, data.beans));
+    if (data.teas?.length) setTeas((prev) => merge(prev, data.teas));
   };
 
   const detailRecipe = sheet?.kind === 'detail' ? lookupRecipes.find((r) => r.id === sheet.id) : undefined;
@@ -274,6 +281,31 @@ export default function App() {
         </div>
       )}
 
+      {view === 'calc' && (
+        <main className="mx-auto max-w-4xl px-5 pt-5">
+          <CalculatorView
+            onBrew={(recipe) => {
+              setCalcRecipe(recipe);
+              setSheet({ kind: 'detail', id: recipe.id });
+            }}
+            onSave={(recipe) => saveRecipe({ ...recipe, id: `custom-${Date.now().toString(36)}`, custom: true })}
+          />
+        </main>
+      )}
+
+      {view === 'tea' && (
+        <main className="mx-auto max-w-4xl px-5 pt-5">
+          <TeaView
+            teas={teas}
+            soundOn={soundOn}
+            onSave={(tea) =>
+              setTeas((prev) => (prev.some((t) => t.id === tea.id) ? prev.map((t) => (t.id === tea.id ? tea : t)) : [...prev, tea]))
+            }
+            onDelete={(id) => setTeas((prev) => prev.filter((t) => t.id !== id))}
+          />
+        </main>
+      )}
+
       {view === 'logs' && (
         <main className="mx-auto max-w-4xl px-5 pt-5">
           <LogsView
@@ -318,24 +350,6 @@ export default function App() {
             fallbackAnchor={fallbackAnchor}
           />
         </div>
-
-        {/* 원두량 계산기 — 원두 g 만 넣으면 안스타 기준 레시피. 조건을 걸면 숨긴다(최근 내린과 같이) */}
-        {!filtering && (
-          <button
-            type="button"
-            onClick={() => setSheet({ kind: 'calc' })}
-            className="mt-3 flex w-full items-center gap-2.5 rounded-2xl border border-line bg-card px-3.5 py-2.5 text-left shadow-card transition hover:border-line-strong"
-          >
-            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-crema-soft text-crema-deep" aria-hidden="true">
-              <Icon name="scale" size={16} />
-            </span>
-            <span className="min-w-0 flex-1 truncate text-sm">
-              <span className="font-bold text-ink">레시피 계산기</span>
-              <span className="ml-1.5 text-ink-soft">원두 g 만 넣으면 · 안스타 기준</span>
-            </span>
-            <Icon name="chevron" size={16} className="shrink-0 text-ink-faint" />
-          </button>
-        )}
 
         {/* 최근 내린 레시피 — 한 번 탭으로 상세·타이머까지 */}
         {recent.length > 0 && (
@@ -451,17 +465,6 @@ export default function App() {
         />
       )}
 
-      {sheet?.kind === 'calc' && (
-        <CalculatorSheet
-          onClose={() => setSheet(null)}
-          onBrew={(recipe) => {
-            setCalcRecipe(recipe);
-            setSheet({ kind: 'detail', id: recipe.id });
-          }}
-          onSave={(recipe) => saveRecipe({ ...recipe, id: `custom-${Date.now().toString(36)}`, custom: true })}
-        />
-      )}
-
       {sheet?.kind === 'form' && (
         <RecipeForm
           initial={editingRecipe}
@@ -501,6 +504,7 @@ export default function App() {
           customRecipes={customRecipes}
           brewLogs={brewLogs}
           beans={beans}
+          teas={teas}
           onImport={importBackup}
         />
       )}

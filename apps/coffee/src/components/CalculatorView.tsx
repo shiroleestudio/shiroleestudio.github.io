@@ -1,7 +1,5 @@
 import { useMemo, useState } from 'react';
 import type { Recipe, ServeTemp } from '../types';
-import { Icon } from './Icon';
-import { Modal } from './Modal';
 import { formatSec } from '../lib/brew';
 import {
   BEAN_MAX,
@@ -17,7 +15,6 @@ import {
 } from '../lib/calculator';
 
 interface Props {
-  onClose: () => void;
   /** 계산한 레시피로 상세(타이머)를 연다 — 저장하지 않는다 */
   onBrew: (recipe: Recipe) => void;
   /** 내 레시피로 저장하고 상세를 연다 */
@@ -25,10 +22,11 @@ interface Props {
 }
 
 /**
- * 원두량 계산기 — 원두 g 과 HOT/ICE 만 고르면 안스타 기준 레시피의 물 양·시간표가 나온다.
+ * 원두량 계산기 — 앱을 열면 처음 보이는 화면(두호 2026-12-11).
+ * 원두 g 과 HOT/ICE 만 고르면 안스타 기준 레시피의 물 양·시간표가 나온다.
  * 계산은 전부 `lib/calculator.ts`. 이 화면은 보여 주고 넘겨 주기만 한다.
  */
-export function CalculatorSheet({ onClose, onBrew, onSave }: Props) {
+export function CalculatorView({ onBrew, onSave }: Props) {
   const [beanG, setBeanG] = useState(15);
   const [serve, setServe] = useState<ServeTemp>('hot');
   const [draft, setDraft] = useState('15');
@@ -42,18 +40,14 @@ export function CalculatorSheet({ onClose, onBrew, onSave }: Props) {
   };
 
   return (
-    <Modal open onClose={onClose} label="원두량 계산기">
-      <header className="flex shrink-0 items-center justify-between gap-3 border-b border-line bg-card px-5 py-4">
+    <div className="space-y-5">
+      <div className="flex items-end gap-2.5 px-1">
+        <span className="ear-mark" aria-hidden="true" />
         <div className="leading-none">
           <p className="eyebrow text-[11px]">Ratio Calculator</p>
           <h2 className="hand mt-1 text-[22px] leading-none text-ink">원두량 계산기</h2>
         </div>
-        <button type="button" onClick={onClose} aria-label="닫기" className="rounded-full bg-well p-2 text-ink-soft hover:bg-line">
-          <Icon name="close" size={18} />
-        </button>
-      </header>
-
-      <div className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain p-5">
+      </div>
         {/* 입력: 원두 g + HOT/ICE */}
         <section className="space-y-3">
           <div className="flex items-center justify-between gap-3">
@@ -164,6 +158,23 @@ export function CalculatorSheet({ onClose, onBrew, onSave }: Props) {
           </p>
         </section>
 
+        <div className="grid grid-cols-2 gap-2">
+          <button
+            type="button"
+            onClick={() => onSave(calcToRecipe(result))}
+            className="rounded-xl border border-line bg-card px-3 py-3 text-sm font-bold text-ink hover:bg-well"
+          >
+            내 레시피로 저장
+          </button>
+          <button
+            type="button"
+            onClick={() => onBrew(calcToRecipe(result))}
+            className="rounded-xl bg-crema px-3 py-3 text-sm font-bold text-on-crema hover:opacity-90"
+          >
+            이대로 내리기
+          </button>
+        </div>
+
         <section className="space-y-1.5 text-sm text-ink-soft">
           <p>
             <span className="font-bold text-ink">분쇄</span> {CALC_GRIND}
@@ -196,24 +207,6 @@ export function CalculatorSheet({ onClose, onBrew, onSave }: Props) {
             영상
           </a>
         </p>
-      </div>
-
-      <footer className="grid shrink-0 grid-cols-2 gap-2 border-t border-line bg-card px-5 py-3">
-        <button
-          type="button"
-          onClick={() => onSave(calcToRecipe(result))}
-          className="rounded-xl border border-line bg-card px-3 py-3 text-sm font-bold text-ink hover:bg-well"
-        >
-          내 레시피로 저장
-        </button>
-        <button
-          type="button"
-          onClick={() => onBrew(calcToRecipe(result))}
-          className="rounded-xl bg-crema px-3 py-3 text-sm font-bold text-on-crema hover:opacity-90"
-        >
-          이대로 내리기
-        </button>
-      </footer>
-    </Modal>
+    </div>
   );
 }

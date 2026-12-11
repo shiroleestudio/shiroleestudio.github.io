@@ -11,13 +11,13 @@
  *
  * 사용자 데이터(기록·원두)는 localStorage 에 있고 여기서 건드리지 않는다.
  */
-const CACHE = 'mcr-a94b4809121d';
+const CACHE = 'mcr-f8fdd68638c3';
 const PRECACHE = [
   "./",
   "./assets/fraunces-latin-600-normal-BFCDtZfi.woff2",
   "./assets/gaegu-ui-700-mKYxPV5f.woff2",
-  "./assets/index-CQrW_1-Z.css",
-  "./assets/index-DeehETZc.js",
+  "./assets/index-CF4ZWc9M.css",
+  "./assets/index-CJLEju4K.js",
   "./icons/apple-touch-icon.png",
   "./icons/icon-192.png",
   "./icons/icon-512.png",

@@ -179,3 +179,32 @@ export interface BrewLog {
   taste?: TasteVerdict;
   note?: string;
 }
+
+/**
+ * 차 — 커피와 따로 두는 레시피 모양(2026-12-11 '차 틀').
+ *
+ * 2026-11-25 구조안(차는 커피의 확장, `kind`·`infusions`)을 따른다. 커피의 단계(steps) 대신 탕(infusions):
+ * 같은 찻잎에 물을 여러 번 부어 우리는 차는 '몇 번째 우림에 몇 초' 가 레시피의 핵심이다.
+ * 기본 차 레시피는 넣지 않는다 — 출처 있는 수치만 넣는 원칙(커피와 같음). 사용자가 마시는 차를 직접 적는다.
+ */
+export type TeaStyle = 'green' | 'white' | 'yellow' | 'oolong' | 'black' | 'puer' | 'herbal' | 'matcha';
+
+export interface TeaRecipe {
+  id: string;
+  kind: 'tea';
+  title: string;
+  style: TeaStyle;
+  /** 찻잎 (g) */
+  leafG: number;
+  /** 한 번 우릴 때 붓는 물 (ml) */
+  waterMl: number;
+  /** 물 온도 (℃) */
+  tempC: number;
+  /** 탕마다 우리는 시간(초). [30, 20, 40] = 1탕 30초, 2탕 20초, 3탕 40초 */
+  infusions: number[];
+  /** 다구 (예: 개완 120ml, 찻주전자) */
+  vessel?: string;
+  note?: string;
+  /** 수치를 어디서 가져왔는지 (가게 안내, 포장지, 영상 등) */
+  source?: string;
+}

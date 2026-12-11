@@ -1,4 +1,4 @@
-import type { Bean, BrewLog, BrewStep, Recipe } from '../types';
+import type { Bean, BrewLog, BrewStep, Recipe, TeaRecipe } from '../types';
 
 /**
  * localStorage 에서 읽은 값의 모양을 확인한다.
@@ -54,4 +54,20 @@ export function sanitizeList<T>(value: unknown, guard: (v: unknown) => v is T): 
   if (!Array.isArray(value)) return { items: [], dropped: value == null ? 0 : 1 };
   const items = value.filter(guard);
   return { items, dropped: value.length - items.length };
+}
+
+export function isTeaRecipe(v: unknown): v is TeaRecipe {
+  if (!isObj(v)) return false;
+  return (
+    isStr(v.id) &&
+    v.kind === 'tea' &&
+    isStr(v.title) &&
+    isStr(v.style) &&
+    isNum(v.leafG) &&
+    isNum(v.waterMl) &&
+    isNum(v.tempC) &&
+    Array.isArray(v.infusions) &&
+    v.infusions.length > 0 &&
+    v.infusions.every((s) => isNum(s) && s > 0)
+  );
 }

@@ -1,6 +1,6 @@
 import { Icon } from './Icon';
 
-export type View = 'recipes' | 'logs' | 'beans';
+export type View = 'calc' | 'recipes' | 'tea' | 'logs' | 'beans';
 
 interface Props {
   view: View;
@@ -9,8 +9,11 @@ interface Props {
   counts: Partial<Record<View, number>>;
 }
 
-const TABS: { id: View; label: string; icon: 'coffee' | 'journal' | 'bean' }[] = [
+// 첫 화면은 계산기(두호 2026-12-11). 차는 커피와 색(tea 토큰)으로 구분한다.
+const TABS: { id: View; label: string; icon: 'scale' | 'coffee' | 'leaf' | 'journal' | 'bean' }[] = [
+  { id: 'calc', label: '계산기', icon: 'scale' },
   { id: 'recipes', label: '레시피', icon: 'coffee' },
+  { id: 'tea', label: '차', icon: 'leaf' },
   { id: 'logs', label: '기록', icon: 'journal' },
   { id: 'beans', label: '원두', icon: 'bean' },
 ];
@@ -40,7 +43,11 @@ export function BottomNav({ view, onChange, counts }: Props) {
                 active ? 'text-ink' : 'text-ink-faint hover:text-ink-soft'
               }`}
             >
-              <span className={`grid h-7 w-12 place-items-center rounded-full transition ${active ? 'bg-ink text-canvas' : ''}`}>
+              <span
+                className={`grid h-7 w-12 place-items-center rounded-full transition ${
+                  active ? (t.id === 'tea' ? 'bg-tea text-on-tea' : 'bg-ink text-canvas') : ''
+                }`}
+              >
                 <Icon name={t.icon} size={19} />
               </span>
               <span>

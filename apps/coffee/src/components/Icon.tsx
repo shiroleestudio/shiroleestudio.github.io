@@ -47,6 +47,13 @@ const paths: Record<string, JSX.Element> = {
       <path d="M8 6c2.5 3 2.5 6 4 8.5s4 4 5.5 5" />
     </>
   ),
+  // 찻잎 — 차 탭
+  leaf: (
+    <>
+      <path d="M5 19c0-8 5-14 15-15-1 10-7 15-15 15Z" />
+      <path d="M5 19c3-4 6-7 10-10" />
+    </>
+  ),
   search: (
     <>
       <circle cx="11" cy="11" r="7" />
