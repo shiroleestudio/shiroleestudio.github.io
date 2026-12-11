@@ -6,6 +6,7 @@
 
 - `index.html` — 첫 화면은 3D '시로의 집'(아래 절)만. 머리줄 · 무대(남는 높이 전부) · 조작 안내 한 줄 · 한 줄 바닥글. 작품·소식·이야기·문의는 각자의 페이지에만 둔다. 제목·소개와 방 목록은 화면낭독기·검색엔진용으로 숨겨 두고, 3D 가 안 되면 방 목록이 보인다
 - `works/` — 작품 목록, `works/timeline/`, `works/space-surfer/` 소개 페이지
+- `coffee/` — 커피 레시피 앱(빌드 결과물, **손으로 고치지 않는다**). 소스는 `apps/coffee/`(Vite + React, 설명은 그 폴더의 README·AGENTS.md). 아래 '커피 앱' 절
 - `news/` + `feed.xml` — 소식과 RSS(Atom). 새 소식은 두 곳에 함께 추가
 - `about/` — 시로 이야기, `support/` — 자주 묻는 질문·문의
 - `sitemap.xml`, `robots.txt`, `assets/og.png`(공유 이미지), `assets/img/`(스크린샷)
@@ -31,6 +32,16 @@
 - 깨졌을 때 볼 곳: Settings → Pages 의 Source 가 `main` / root 인지. 그 외에는 HTML 문법 오류뿐이다.
 - 외부 계정·정기 점검·다른 저장소 목록은 `STUDIO.md`.
 - 라이선스: 코드(HTML·CSS·JS)는 `LICENSE`(MIT). 시로 캐릭터 그림과 글은 이시로스튜디오의 것으로, MIT 에 포함되지 않는다.
+
+## 커피 앱 (`apps/coffee/` → `coffee/`)
+
+2026-12 에 별도 저장소(shiroleestudio/coffee, 주소 coffee.shiroleestudio.com)에서 옮겨 왔다. 허브에서 **빌드가 있는 유일한 곳**이다.
+
+- 고칠 때: `cd apps/coffee && npm ci`, 고친 뒤 `npm test && npm run lint && npm run typecheck && npm run build`. `build` 가 결과를 저장소 루트의 `coffee/` 에 쓴다. **소스와 `coffee/` 를 같은 커밋에** 넣는다(연표와 같은 방식). 안 넣으면 사이트는 옛 앱을 보여 준다.
+- `.github/workflows/coffee.yml` 이 PR 마다 같은 검사를 돌리고, 다시 빌드한 `coffee/` 가 커밋된 것과 다르면 실패한다.
+- 앱 데이터(레시피·기록·원두)는 브라우저 저장소의 `mcr:` 키에 있고 주소마다 따로다. 옛 주소 coffee.shiroleestudio.com 은 넘김 페이지(옛 저장소의 `redirect/`)가 그 데이터를 주소의 # 뒤에 실어 이리로 보내고, 앱의 `src/lib/migrate.ts` 가 받아 합친다.
+- **옛 저장소 이름은 `coffee` 이면 안 된다.** GitHub Pages 는 조직 사이트의 `/<저장소이름>/` 경로를 같은 이름의 프로젝트 사이트로 넘기기 때문에, 옛 저장소가 `coffee` 이면 shiroleestudio.com/coffee/ 가 옛 주소로 되돌아가 빙빙 돈다. 그래서 `coffee-redirect` 로 바꿔 둔다.
+- 서비스 워커는 `coffee/sw.js`, 범위는 `/coffee/` 뿐이라 허브의 다른 페이지에는 닿지 않는다.
 
 ## 시로의 집 (첫 화면의 3D 건물, 파일은 `building/`)
 
