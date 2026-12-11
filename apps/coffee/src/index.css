@@ -1,4 +1,6 @@
 @import 'tailwindcss';
+/* 차 앱은 vite root 가 tea/ 라 자동 탐색이 src 를 못 본다. 두 앱 모두 src 를 훑게 못 박는다. */
+@source './';
 
 /*
  * 숫자·워드마크용 세리프. 라틴 600 한 벌만 싣는다(18KB).

@@ -9,7 +9,7 @@
   "description": "개인 커피 레시피 아카이브 + 브루잉 타이머",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
+    "build": "tsc -b && vite build && APP=tea vite build",
     "build:single": "SINGLE_FILE=1 tsc -b && SINGLE_FILE=1 vite build --outDir dist-single",
     "preview": "vite preview",
     "lint": "eslint .",
@@ -17,7 +17,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "smoke": "npm run build:single && node scripts/smoke.mjs",
-    "smoke:pwa": "npm run build && node scripts/smoke-pwa.mjs"
+    "smoke:pwa": "npm run build && node scripts/smoke-pwa.mjs",
+    "smoke:tea": "npm run build && APP=tea node scripts/smoke-tea.mjs"
   },
   "dependencies": {
     "@fontsource/fraunces": "^5.3.0",

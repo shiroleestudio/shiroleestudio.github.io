@@ -22,7 +22,7 @@ interface Props {
 }
 
 /**
- * 차 탭 — 차 레시피 틀(두호 2026-12-11).
+ * 차 레시피 목록 — 차 앱(`TeaApp`, 허브의 /tea/)의 본문(두호 2026-12-11).
  *
  * 색은 `tea` 토큰(말차에 푸른빛을 섞은 색)으로 커피의 crema 와 구분한다. 기본 차 레시피는 없다 —
  * 출처 있는 수치만 넣는 원칙이라, 마시는 차를 사용자가 적는다. 레시피 하나 = 찻잎·물·온도 + 탕별 시간.
@@ -40,8 +40,8 @@ export function TeaView({ teas, soundOn, onSave, onDelete }: Props) {
         <div className="flex items-end gap-2.5">
           <span className="ear-mark" aria-hidden="true" />
           <div className="leading-none">
-            <p className="eyebrow text-[11px] text-tea">Tea</p>
-            <h2 className="hand mt-1 text-[22px] leading-none text-ink">차</h2>
+            <p className="eyebrow text-[11px] text-tea">Recipes</p>
+            <h2 className="hand mt-1 text-[22px] leading-none text-ink">차 레시피</h2>
           </div>
         </div>
         <button

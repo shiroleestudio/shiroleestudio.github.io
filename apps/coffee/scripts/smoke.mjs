@@ -503,26 +503,6 @@ await step('타이머에서 이전/다음 단계로 바로 옮길 수 있다', a
   await page.keyboard.press('Escape');
 });
 
-await step('차 탭에서 차 레시피를 추가하고 탕 타이머가 돈다', async () => {
-  await page.getByRole('button', { name: /^차/ }).click();
-  await page.getByText('아직 적어 둔 차가 없어요').waitFor();
-  await page.getByRole('button', { name: '차 추가' }).click();
-  const d = page.locator('[role=dialog]');
-  await d.getByLabel('이름').fill('스모크 우롱');
-  await d.getByRole('radio', { name: '우롱차' }).click();
-  await d.getByLabel('찻잎 (g)').fill('5');
-  await d.getByLabel('물 (ml)').fill('100');
-  await d.getByLabel('온도 (℃)').fill('95');
-  await d.getByLabel(/탕마다/).fill('30, 20, 40');
-  await d.getByRole('button', { name: '저장' }).click();
-  await page.locator('[role=dialog]').getByText('3탕').waitFor();
-  await page.locator('[role=dialog]').getByRole('button', { name: /^1탕/ }).click();
-  const pressed = await page.locator('[role=dialog]').getByRole('button', { name: /^1탕/ }).getAttribute('aria-pressed');
-  if (pressed !== 'true') throw new Error('탕 타이머가 시작되지 않았다');
-  await page.keyboard.press('Escape');
-  if ((await page.getByRole('button', { name: /스모크 우롱/ }).count()) !== 1) throw new Error('목록에 없다');
-});
-
 await step('콘솔 에러가 없다', async () => {
   if (errors.length) throw new Error(errors.join(' | '));
 });

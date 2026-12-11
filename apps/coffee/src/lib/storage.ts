@@ -5,7 +5,15 @@
  * 저장이 안 되더라도 앱은 그대로 동작해야 한다.
  */
 
-const PREFIX = 'mcr:'; // my-coffee-recipe
+/**
+ * 키 앞머리. 커피 앱은 'mcr:'(my-coffee-recipe), 차 앱(/tea/)은 'tea:'.
+ * 두 앱은 같은 주소(shiroleestudio.com)라 저장소를 같이 쓰므로, 앞머리로 갈라야 한쪽의 초기화·백업이
+ * 다른 쪽 데이터를 건드리지 않는다. 차 앱은 시작할 때 `setStoragePrefix('tea:')` 를 한 번 부른다.
+ */
+let PREFIX = 'mcr:';
+export function setStoragePrefix(prefix: 'mcr:' | 'tea:'): void {
+  PREFIX = prefix;
+}
 
 export function readJSON<T>(key: string, fallback: T): T {
   try {

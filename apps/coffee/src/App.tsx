@@ -1,13 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import type { Bean, BrewLog, Filters, Recipe, TeaRecipe } from './types';
+import type { Bean, BrewLog, Filters, Recipe } from './types';
 import { seedRecipes } from './data/recipes';
 import { defaultFilters, filterRecipes, groupRecipes, hasActiveFilters, isFavoriteFamily, recentRecipes } from './lib/filter';
 import { KEYS, STORAGE_ERROR_EVENT } from './lib/storage';
 import { lastMigrationCount } from './lib/migrate';
 import { CalculatorView } from './components/CalculatorView';
-import { TeaView } from './components/TeaView';
 import { useServiceWorkerUpdate } from './hooks/useServiceWorkerUpdate';
-import { isBean, isBrewLog, isRecipe, isTeaRecipe, sanitizeList } from './lib/validate';
+import { isBean, isBrewLog, isRecipe, sanitizeList } from './lib/validate';
 
 /** 저장 데이터 중 모양이 깨져 걸러낸 항목 수. 0 이 아니면 배너로 알린다 */
 let droppedOnLoad = 0;
@@ -18,11 +17,6 @@ const keepRecipes = (raw: unknown): Recipe[] => {
 };
 const keepLogs = (raw: unknown): BrewLog[] => {
   const r = sanitizeList(raw, isBrewLog);
-  droppedOnLoad += r.dropped;
-  return r.items;
-};
-const keepTeas = (raw: unknown): TeaRecipe[] => {
-  const r = sanitizeList(raw, isTeaRecipe);
   droppedOnLoad += r.dropped;
   return r.items;
 };
@@ -74,7 +68,6 @@ export default function App() {
   const [soundOn, setSoundOn] = usePersistentState<boolean>(KEYS.soundOn, true);
   const [brewLogs, setBrewLogs] = usePersistentState<BrewLog[]>(KEYS.brewLogs, [], keepLogs);
   const [beans, setBeans] = usePersistentState<Bean[]>(KEYS.beans, [], keepBeans);
-  const [teas, setTeas] = usePersistentState<TeaRecipe[]>(KEYS.teaRecipes, [], keepTeas);
   // 첫 렌더에서 걸러낸 수를 고정해 둔다 (이후 저장은 앱이 만든 값이라 깨질 일이 없다)
   const [dropped] = useState(() => droppedOnLoad);
   const [migrated, setMigrated] = useState(lastMigrationCount);
@@ -161,7 +154,7 @@ export default function App() {
     });
 
   /** 백업 불러오기 — 같은 id 는 덮어쓰고 나머지는 합친다 */
-  const importBackup = (data: { recipes?: Recipe[]; logs?: BrewLog[]; beans?: Bean[]; teas?: TeaRecipe[] }) => {
+  const importBackup = (data: { recipes?: Recipe[]; logs?: BrewLog[]; beans?: Bean[] }) => {
     const merge = <T extends { id: string }>(prev: T[], incoming: T[] | undefined): T[] => {
       if (!incoming?.length) return prev;
       const byId = new Map(prev.map((x) => [x.id, x]));
@@ -172,7 +165,6 @@ export default function App() {
       setCustomRecipes((prev) => merge(prev, data.recipes!.map((r) => ({ ...r, custom: true }))));
     if (data.logs?.length) setBrewLogs((prev) => merge(prev, data.logs));
     if (data.beans?.length) setBeans((prev) => merge(prev, data.beans));
-    if (data.teas?.length) setTeas((prev) => merge(prev, data.teas));
   };
 
   const detailRecipe = sheet?.kind === 'detail' ? lookupRecipes.find((r) => r.id === sheet.id) : undefined;
@@ -289,19 +281,6 @@ export default function App() {
               setSheet({ kind: 'detail', id: recipe.id });
             }}
             onSave={(recipe) => saveRecipe({ ...recipe, id: `custom-${Date.now().toString(36)}`, custom: true })}
-          />
-        </main>
-      )}
-
-      {view === 'tea' && (
-        <main className="mx-auto max-w-4xl px-5 pt-5">
-          <TeaView
-            teas={teas}
-            soundOn={soundOn}
-            onSave={(tea) =>
-              setTeas((prev) => (prev.some((t) => t.id === tea.id) ? prev.map((t) => (t.id === tea.id ? tea : t)) : [...prev, tea]))
-            }
-            onDelete={(id) => setTeas((prev) => prev.filter((t) => t.id !== id))}
           />
         </main>
       )}
@@ -504,7 +483,6 @@ export default function App() {
           customRecipes={customRecipes}
           brewLogs={brewLogs}
           beans={beans}
-          teas={teas}
           onImport={importBackup}
         />
       )}

@@ -11,13 +11,13 @@
  *
  * 사용자 데이터(기록·원두)는 localStorage 에 있고 여기서 건드리지 않는다.
  */
-const CACHE = 'mcr-f8fdd68638c3';
+const CACHE = 'mcr-54922247cc7f';
 const PRECACHE = [
   "./",
   "./assets/fraunces-latin-600-normal-BFCDtZfi.woff2",
   "./assets/gaegu-ui-700-mKYxPV5f.woff2",
-  "./assets/index-CF4ZWc9M.css",
-  "./assets/index-CJLEju4K.js",
+  "./assets/index-BTBmxfeC.css",
+  "./assets/index-Bloet5cl.js",
   "./icons/apple-touch-icon.png",
   "./icons/icon-192.png",
   "./icons/icon-512.png",
@@ -25,6 +25,7 @@ const PRECACHE = [
   "./index.html",
   "./manifest.webmanifest"
 ];
+const PREFIX = CACHE.slice(0, CACHE.indexOf('-') + 1);
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -39,7 +40,8 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches
       .keys()
-      .then((keys) => Promise.all(keys.filter((k) => k.startsWith('mcr-') && k !== CACHE).map((k) => caches.delete(k))))
+      // 같은 주소에 커피(mcr-)·차(tea-) 워커가 함께 있으므로 자기 앞머리의 옛 캐시만 지운다
+      .then((keys) => Promise.all(keys.filter((k) => k.startsWith(PREFIX) && k !== CACHE).map((k) => caches.delete(k))))
       .then(() => self.clients.claim()),
   );
 });

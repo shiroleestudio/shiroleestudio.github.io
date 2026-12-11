@@ -1,11 +1,11 @@
 import { useRef, useState } from 'react';
-import type { Bean, BrewLog, Recipe, TeaRecipe } from '../types';
+import type { Bean, BrewLog, Recipe } from '../types';
 import { Icon } from './Icon';
 import { Modal } from './Modal';
 import { type Calibration, GRINDERS, findGrinder } from '../lib/grinders';
 import { THEME_OPTIONS, type ThemePref } from '../lib/theme';
 import type { PourMotionPref } from '../hooks/usePourMotion';
-import { isBean, isBrewLog, isRecipe, isTeaRecipe } from '../lib/validate';
+import { isBean, isBrewLog, isRecipe } from '../lib/validate';
 
 interface Props {
   onClose: () => void;
@@ -22,8 +22,7 @@ interface Props {
   customRecipes: Recipe[];
   brewLogs: BrewLog[];
   beans: Bean[];
-  teas: TeaRecipe[];
-  onImport: (data: { recipes?: Recipe[]; logs?: BrewLog[]; beans?: Bean[]; teas?: TeaRecipe[] }) => void;
+  onImport: (data: { recipes?: Recipe[]; logs?: BrewLog[]; beans?: Bean[] }) => void;
 }
 
 interface Backup {
@@ -32,8 +31,6 @@ interface Backup {
   recipes: Recipe[];
   logs: BrewLog[];
   beans: Bean[];
-  /** 차 레시피 — 2026-12-11 에 생김. 옛 백업에는 없다 */
-  teas?: TeaRecipe[];
 }
 
 export function SettingsSheet({
@@ -51,7 +48,6 @@ export function SettingsSheet({
   customRecipes,
   brewLogs,
   beans,
-  teas,
   onImport,
 }: Props) {
   const fileInput = useRef<HTMLInputElement>(null);
@@ -67,7 +63,6 @@ export function SettingsSheet({
       recipes: customRecipes,
       logs: brewLogs,
       beans,
-      teas,
     };
     const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
@@ -89,20 +84,15 @@ export function SettingsSheet({
       const rawRecipes = Array.isArray(payload.recipes) ? payload.recipes : [];
       const rawLogs = Array.isArray(payload.logs) ? payload.logs : [];
       const rawBeans = Array.isArray(payload.beans) ? payload.beans : [];
-      const rawTeas = Array.isArray(payload.teas) ? payload.teas : [];
       const recipes = rawRecipes.filter(isRecipe);
       const logs = rawLogs.filter(isBrewLog);
       const importedBeans = rawBeans.filter(isBean);
-      const importedTeas = rawTeas.filter(isTeaRecipe);
-      const skipped =
-        rawRecipes.length + rawLogs.length + rawBeans.length + rawTeas.length -
-        recipes.length - logs.length - importedBeans.length - importedTeas.length;
+      const skipped = rawRecipes.length + rawLogs.length + rawBeans.length - recipes.length - logs.length - importedBeans.length;
 
-      if (!recipes.length && !logs.length && !importedBeans.length && !importedTeas.length)
-        throw new Error('읽을 수 있는 데이터가 없습니다');
-      onImport({ recipes, logs, beans: importedBeans, teas: importedTeas });
+      if (!recipes.length && !logs.length && !importedBeans.length) throw new Error('읽을 수 있는 데이터가 없습니다');
+      onImport({ recipes, logs, beans: importedBeans });
       setMessage(
-        `레시피 ${recipes.length} · 기록 ${logs.length} · 원두 ${importedBeans.length} · 차 ${importedTeas.length} 불러왔습니다.` +
+        `레시피 ${recipes.length} · 기록 ${logs.length} · 원두 ${importedBeans.length} 불러왔습니다.` +
           (skipped ? ` 모양이 맞지 않는 ${skipped}개는 건너뛰었습니다.` : ''),
       );
     } catch (e) {
