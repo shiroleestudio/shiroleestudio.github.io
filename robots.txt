@@ -1,4 +1,6 @@
 User-agent: *
+# apps/ 는 커피 앱 소스(빌드 전). 사이트는 coffee/.
+Disallow: /apps/
 Allow: /
 
 Sitemap: https://shiroleestudio.com/sitemap.xml
