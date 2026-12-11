@@ -1,17 +1,17 @@
-# 커피 앱 검사 — apps/coffee 나 coffee/ 를 건드린 PR·푸시에만 돈다.
+# 커피·차 앱 검사 — apps/coffee, coffee/, tea/ 를 건드린 PR·푸시에만 돈다.
 #
 # 허브는 main 을 그대로 Pages 로 올리므로(빌드 없음) 이 워크플로는 배포하지 않는다. 하는 일은 둘:
 #  1) lint·타입·테스트
-#  2) 다시 빌드한 결과가 커밋된 coffee/ 와 같은지 — 소스만 고치고 빌드를 안 넣으면 사이트가 옛 앱을 보여 주므로 막는다.
+#  2) 다시 빌드한 결과가 커밋된 coffee/·tea/ 와 같은지 — 소스만 고치고 빌드를 안 넣으면 사이트가 옛 앱을 보여 주므로 막는다.
 # 자세한 설명은 README '커피 앱' 절.
 name: coffee
 
 on:
   pull_request:
-    paths: ['apps/coffee/**', 'coffee/**', '.github/workflows/coffee.yml']
+    paths: ['apps/coffee/**', 'coffee/**', 'tea/**', '.github/workflows/coffee.yml']
   push:
     branches: [main]
-    paths: ['apps/coffee/**', 'coffee/**', '.github/workflows/coffee.yml']
+    paths: ['apps/coffee/**', 'coffee/**', 'tea/**', '.github/workflows/coffee.yml']
   workflow_dispatch:
 
 permissions:
@@ -37,10 +37,10 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
-      - name: coffee/ 가 소스와 맞는지
+      - name: coffee/·tea/ 가 소스와 맞는지
         run: |
-          if [ -n "$(git status --porcelain -- ../../coffee)" ]; then
-            git status --short -- ../../coffee
-            echo "::error::apps/coffee 에서 npm run build 한 결과를 coffee/ 에 함께 커밋하세요."
+          if [ -n "$(git status --porcelain -- ../../coffee ../../tea)" ]; then
+            git status --short -- ../../coffee ../../tea
+            echo "::error::apps/coffee 에서 npm run build 한 결과를 coffee/·tea/ 에 함께 커밋하세요."
             exit 1
           fi

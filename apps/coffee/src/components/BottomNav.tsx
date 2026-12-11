@@ -1,6 +1,6 @@
 import { Icon } from './Icon';
 
-export type View = 'recipes' | 'logs' | 'beans';
+export type View = 'calc' | 'recipes' | 'logs' | 'beans';
 
 interface Props {
   view: View;
@@ -9,7 +9,9 @@ interface Props {
   counts: Partial<Record<View, number>>;
 }
 
-const TABS: { id: View; label: string; icon: 'coffee' | 'journal' | 'bean' }[] = [
+// 첫 화면은 계산기(두호 2026-12-11). 차는 이 앱이 아니라 허브의 /tea/ 에 따로 있다.
+const TABS: { id: View; label: string; icon: 'scale' | 'coffee' | 'journal' | 'bean' }[] = [
+  { id: 'calc', label: '계산기', icon: 'scale' },
   { id: 'recipes', label: '레시피', icon: 'coffee' },
   { id: 'logs', label: '기록', icon: 'journal' },
   { id: 'beans', label: '원두', icon: 'bean' },
@@ -40,7 +42,11 @@ export function BottomNav({ view, onChange, counts }: Props) {
                 active ? 'text-ink' : 'text-ink-faint hover:text-ink-soft'
               }`}
             >
-              <span className={`grid h-7 w-12 place-items-center rounded-full transition ${active ? 'bg-ink text-canvas' : ''}`}>
+              <span
+                className={`grid h-7 w-12 place-items-center rounded-full transition ${
+                  active ? 'bg-ink text-canvas' : ''
+                }`}
+              >
                 <Icon name={t.icon} size={19} />
               </span>
               <span>

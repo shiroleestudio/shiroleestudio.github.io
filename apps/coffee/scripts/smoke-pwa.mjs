@@ -30,6 +30,8 @@ const step = async (name, fn) => {
 
 await step('온라인에서 열린다', async () => {
   await page.goto(base);
+  await page.getByRole('heading', { name: '원두량 계산기' }).waitFor(); // 첫 화면은 계산기
+  await page.getByRole('button', { name: /^레시피$/ }).click();
   await page.waitForSelector('article');
 });
 
@@ -56,6 +58,7 @@ await step('필요한 파일이 전부 캐시에 들어간다', async () => {
 await step('네트워크를 끊어도 앱이 열린다', async () => {
   await context.setOffline(true);
   await page.reload();
+  await page.getByRole('button', { name: /^레시피$/ }).click({ timeout: 5000 });
   await page.waitForSelector('article', { timeout: 5000 });
   const n = await page.locator('article').count();
   if (n !== 9) throw new Error(`카드 ${n}개`);

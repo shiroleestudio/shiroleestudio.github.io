@@ -10,6 +10,14 @@ page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
 
 await page.goto(`file://${process.cwd()}/dist-single/index.html`);
 await page.waitForSelector('h1');
+// 첫 화면은 계산기다(2026-12-11). 레시피 목록 검사는 레시피 탭에서.
+const toRecipes = (p = page) => p.getByRole('button', { name: /^레시피$/ }).click();
+
+await (async () => {
+  const calc = await page.getByRole('heading', { name: '원두량 계산기' }).isVisible();
+  if (!calc) { console.log('FAIL  첫 화면이 계산기다'); process.exitCode = 1; } else console.log('PASS  첫 화면이 계산기다');
+})();
+await toRecipes();
 
 const step = async (name, fn) => {
   try { await fn(); console.log(`PASS  ${name}`); }
@@ -207,6 +215,7 @@ await step('Esc 로 닫힌다', async () => {
 await step('즐겨찾기가 저장되고 새로고침 후에도 남는다', async () => {
   await page.locator('article').first().getByRole('button', { name: /즐겨찾기/ }).click();
   await page.reload();
+  await toRecipes();
   await page.waitForSelector('article');
   const pressed = await page.locator('article').first().getByRole('button', { name: /즐겨찾기/ }).getAttribute('aria-pressed');
   if (pressed !== 'true') throw new Error(`aria-pressed=${pressed}`);
@@ -392,12 +401,14 @@ await step('모양이 깨진 저장 데이터는 걸러지고 배너로 알린�
     localStorage.setItem('mcr:customRecipes', JSON.stringify([ok, bad]));
   });
   await page.reload();
+  await toRecipes();
   await page.waitForSelector('article');
   if (!(await page.getByText('모양이 맞지 않아 건너뛰었습니다').isVisible())) throw new Error('배너가 없다');
   if ((await page.getByRole('button', { name: '멀쩡한 레시피', exact: true }).count()) !== 1) throw new Error('멀쩡한 레시피가 사라졌다');
   if ((await page.getByRole('button', { name: '깨진 레시피', exact: true }).count()) !== 0) throw new Error('깨진 레시피가 목록에 남아 있다');
   await page.evaluate(() => localStorage.removeItem('mcr:customRecipes'));
   await page.reload();
+  await toRecipes();
   await page.waitForSelector('article');
 });
 
@@ -405,6 +416,7 @@ await step("기기의 '동작 줄이기'면 멈추고, 설정의 '항상 움직�
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });
   const p2 = await ctx.newPage();
   await p2.goto(`file://${process.cwd()}/dist-single/index.html`);
+  await toRecipes(p2);
   const count = async () => {
     await p2.getByRole('button', { name: '테츠 카스야 4:6', exact: true }).first().click();
     const n = await p2.locator('[role=dialog] ol svg[role=img] animateMotion').count();
