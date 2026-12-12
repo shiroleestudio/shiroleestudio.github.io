@@ -9,6 +9,7 @@ import { MascotFace } from './components/Mascot';
 import { Icon } from './components/Icon';
 import { Modal } from './components/Modal';
 import { TeaView } from './components/TeaView';
+import { HubHeader } from './components/HubHeader';
 
 /**
  * 시로의 차 — 허브의 /tea/ (두호 2026-12-11: 차는 커피 앱 안이 아니라 스튜디오의 메뉴로 따로).
@@ -48,6 +49,7 @@ export default function TeaApp() {
 
   return (
     <div className="min-h-screen pb-16">
+      <HubHeader here="tea" />
       <header className="sticky top-0 z-20 border-b border-line bg-canvas/90 backdrop-blur-md">
         <div className="mx-auto flex max-w-4xl items-center justify-between gap-3 px-5 py-3.5">
           <div className="flex min-w-0 items-center gap-2.5">
@@ -59,12 +61,6 @@ export default function TeaApp() {
             </div>
           </div>
           <div className="flex items-center gap-2">
-            <a
-              href="../coffee/"
-              className="rounded-full border border-line bg-card px-3 py-2 text-xs font-bold text-ink-soft hover:text-ink"
-            >
-              커피
-            </a>
             <button
               type="button"
               onClick={() => setSettingsOpen(true)}

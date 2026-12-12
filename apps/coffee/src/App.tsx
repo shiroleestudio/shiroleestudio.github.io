@@ -42,6 +42,7 @@ import { ActiveBeanPicker } from './components/ActiveBeanPicker';
 import { Mascot, MascotFace } from './components/Mascot';
 import { DEFAULT_THEME, type ThemePref, applyTheme } from './lib/theme';
 import { type PourMotionPref, PourMotionContext } from './hooks/usePourMotion';
+import { HubHeader } from './components/HubHeader';
 
 type Sheet =
   | { kind: 'detail'; id: string }
@@ -204,6 +205,7 @@ export default function App() {
   return (
     <PourMotionContext.Provider value={pourMotion}>
     <div className="min-h-screen pb-32">
+      <HubHeader here="coffee" />
       <header className="sticky top-0 z-20 border-b border-line bg-canvas/90 backdrop-blur-md">
         <div className="mx-auto flex max-w-4xl items-center justify-between gap-3 px-5 py-3.5">
           <div className="flex min-w-0 shrink-0 items-center gap-2.5">
