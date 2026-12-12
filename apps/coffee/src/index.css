@@ -96,9 +96,8 @@
   --color-roast-dark-soft: #e6d8ca;
 
   /* 서체 — 숫자는 세리프, 고정 제목은 손글씨, 본문·사용자 입력은 시스템 고딕. */
-  --font-sans:
-    'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Malgun Gothic',
-    'Noto Sans KR', system-ui, sans-serif;
+  /* 본문 고딕은 허브 body 와 같은 차례(assets/site.css) */
+  --font-sans: 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', system-ui, sans-serif;
   --font-display: Fraunces, Georgia, 'Times New Roman', var(--font-sans);
   --font-hand: 'Apple Myungjo', 'Noto Serif KR', 'Nanum Myeongjo', Georgia, serif;
 
@@ -386,5 +385,173 @@
   *::before,
   *::after {
     transition-duration: 0.01ms !important;
+  }
+}
+
+/*
+ * 허브 머리말·꼬리말·문서 머리 — assets/site.css 의 header·nav·.crumbs·.doc h1·.pfilter·footer 값을 그대로 옮겼다.
+ * 커피·차가 허브의 한 페이지로 보이게 하려는 것이라(두호 2026-12-12) 앱 토큰이 아니라 허브 색 변수를 쓴다.
+ * site.css 의 이 부분을 바꾸면 여기도 같이 바꾸고 다시 빌드한다. 마크업은 components/HubHeader.tsx.
+ */
+:root {
+  --hub-paper: #e2dbc8;
+  --hub-paper-2: #d8d0bb;
+  --hub-ink: #3a2c22;
+  --hub-ink-2: #766858;
+  --hub-rule: #bfb39b;
+  --hub-accent: #4a5e4f; /* site.css 의 --mustard(=--green) */
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --hub-paper: #231d18;
+    --hub-paper-2: #2a2320;
+    --hub-ink: #e7dcc8;
+    --hub-ink-2: #a69a88;
+    --hub-rule: #4a3f36;
+    --hub-accent: #8fae92;
+  }
+}
+
+@layer components {
+  .hub-wrap {
+    width: min(900px, 100% - 32px);
+    margin-inline: auto;
+  }
+  .hub-serif {
+    font-family: var(--font-hand);
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+  .hub-header {
+    border-bottom: 1px solid var(--hub-rule);
+    line-height: 1.7;
+  }
+  .hub-header > .hub-wrap {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    padding: 18px 0;
+  }
+  .hub-brand {
+    font-size: 18px;
+    color: var(--hub-ink);
+    text-decoration: none;
+  }
+  .hub-brand small {
+    display: block;
+    font-family: system-ui, sans-serif;
+    font-size: 11px;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--hub-ink-2);
+    font-weight: 400;
+  }
+  .hub-nav a {
+    font-size: 14px;
+    margin-left: 18px;
+    text-decoration: none;
+    color: var(--hub-ink-2);
+    padding: 4px 0;
+  }
+  .hub-nav a:hover,
+  .hub-nav a[aria-current] {
+    color: var(--hub-ink);
+    border-bottom: 1px solid var(--hub-accent);
+  }
+  .hub-doc {
+    padding-top: 36px;
+    line-height: 1.7;
+  }
+  .hub-crumbs {
+    font-family: system-ui, sans-serif;
+    font-size: 15px; /* 허브 문서 페이지에서는 .doc p(15px)가 .crumbs(12px)를 이긴다 — 보이는 크기에 맞춘다 */
+    letter-spacing: 0.06em;
+    color: var(--hub-ink-2);
+    margin: 0 0 18px;
+  }
+  .hub-crumbs a,
+  .hub-link {
+    color: var(--hub-ink-2);
+    text-decoration: underline;
+    text-underline-offset: 4px;
+    text-decoration-color: var(--hub-accent);
+  }
+  .hub-link {
+    font-size: 14px;
+    flex: none;
+    cursor: pointer;
+  }
+  .hub-crumbs a:hover,
+  .hub-link:hover {
+    color: var(--hub-ink);
+  }
+  .hub-h1 {
+    font-size: 26px;
+    line-height: 1.4;
+    margin: 0 0 4px;
+    color: var(--hub-ink);
+  }
+  .hub-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 14px 0 0;
+  }
+  .hub-tabs button {
+    font: inherit;
+    font-size: 13px;
+    letter-spacing: 0.04em;
+    background: transparent;
+    color: var(--hub-ink-2);
+    border: 1px solid var(--hub-rule);
+    border-radius: 2px;
+    padding: 5px 12px;
+    cursor: pointer;
+  }
+  .hub-tabs button[aria-pressed='true'] {
+    background: var(--hub-ink);
+    color: var(--hub-paper);
+    border-color: var(--hub-ink);
+  }
+  .hub-footer {
+    border-top: 1px solid var(--hub-rule);
+    margin-top: 48px;
+    padding: 28px 0 44px;
+    font-size: 13px;
+    color: var(--hub-ink-2);
+    background: var(--hub-paper-2);
+  }
+  .hub-footer > .hub-wrap {
+    display: grid;
+    grid-template-columns: 1.2fr 1fr 1fr;
+    gap: 24px;
+    line-height: 1.9;
+  }
+  .hub-foot-brand {
+    font-size: 16px;
+    color: var(--hub-ink);
+  }
+  .hub-foot-links a {
+    color: var(--hub-ink-2);
+    text-decoration: none;
+  }
+  .hub-foot-links a:hover {
+    color: var(--hub-ink);
+    text-decoration: underline;
+  }
+  @media (max-width: 720px) {
+    .hub-header > .hub-wrap {
+      flex-direction: column;
+      gap: 6px;
+    }
+    .hub-nav a {
+      margin: 0 16px 0 0;
+    }
+    .hub-footer > .hub-wrap {
+      grid-template-columns: 1fr 1fr;
+    }
+    .hub-footer > .hub-wrap > div:first-child {
+      grid-column: 1 / -1;
+    }
   }
 }
