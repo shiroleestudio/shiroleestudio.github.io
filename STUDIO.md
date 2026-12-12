@@ -18,7 +18,7 @@
 | 타임라인 | shiroleestudio/prettymuchtimelines | https://timeline.shiroleestudio.com | 빌드 결과를 커밋, main 그대로 Pages |
 | 커피 레시피 | 이 허브 저장소 `apps/coffee/` (2026-12 에 옮겨 옴) | https://shiroleestudio.com/coffee/ | `apps/coffee` 에서 빌드한 결과를 `coffee/` 에 커밋, 허브와 함께 Pages |
 | 시로의 차 | 이 허브 저장소 `apps/coffee/` (커피와 같은 소스, `APP=tea`) | https://shiroleestudio.com/tea/ | 빌드 결과를 `tea/` 에 커밋, 허브와 함께 Pages |
-| (옛 커피 주소) | shiroleestudio/coffee → 이름을 `coffee-redirect` 로 바꿔 보관 | https://coffee.shiroleestudio.com | 넘김 페이지만 Actions 로 Pages. 저장 데이터를 새 주소로 실어 보낸다 |
+| (옛 커피 주소, 닫힘) | shiroleestudio/coffee-old (2026-12-12 이름 변경·Pages 끔, 보관용) | ~~https://coffee.shiroleestudio.com~~ | Pages 없음. 데이터는 백업 파일로 옮김 실어 보낸다 |
 | 스페이스서퍼 달토끼 | shiroleestudio/swingby | https://spacesurfer.shiroleestudio.com , itch.io | Actions 빌드 → Pages |
 | 메모함 | shiroleestudio/memobox | https://memobox.shiroleestudio.com | main 그대로 Pages |
 | 출석부 | dooholee96-code/choolsukbu | (앱, 사이드로드) | Xcode 로 기기에 설치 |
