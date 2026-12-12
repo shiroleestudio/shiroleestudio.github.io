@@ -26,7 +26,7 @@ const step = async (name, fn) => {
 
 await step('열리고 빈 화면 안내가 보인다', async () => {
   await page.goto(base);
-  await page.getByRole('heading', { name: '시로의 차' }).waitFor();
+  await page.getByRole('heading', { name: '차', exact: true }).waitFor();
   await page.getByText('아직 적어 둔 차가 없어요').waitFor();
   // 차 앱은 vite root 가 tea/ 라 Tailwind 가 src 를 못 훑으면 유틸리티가 통째로 빠진다(index.css 의 @source).
   const bg = await page.getByRole('button', { name: '차 추가' }).evaluate((el) => getComputedStyle(el).backgroundColor);

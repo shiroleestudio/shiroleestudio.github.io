@@ -15,20 +15,7 @@
   src: url('../node_modules/@fontsource/fraunces/files/fraunces-latin-600-normal.woff2') format('woff2');
 }
 
-/*
- * 손글씨 제목용 — 빅 히스토리 연표와 같은 Gaegu(SIL OFL). 전체 한글(1.8MB)이 아니라
- * 이 앱의 고정 문구(워드마크·섹션 머리·탭·시트 제목)에 쓰이는 글자만 추려 담았다(75KB).
- * 그래서 `hand` 는 코드에 적힌 문구에만 쓰고, 레시피 제목 같은 사용자 입력에는 쓰지 않는다 —
- * 없는 글자는 고딕으로 떨어져 한 줄 안에서 글꼴이 섞인다.
- * 글자를 더 쓰면 scripts/subset-gaegu.md 의 순서로 다시 추린다.
- */
-@font-face {
-  font-family: 'Gaegu UI';
-  font-style: normal;
-  font-weight: 700;
-  font-display: swap;
-  src: url('./assets/fonts/gaegu-ui-700.woff2') format('woff2');
-}
+/* 손글씨(Gaegu)는 2026-12-12 허브에 맞추며 뺐다. `hand` 는 이제 허브 제목과 같은 명조다. */
 
 /*
  * ── 디자인 토큰 ───────────────────────────────────────────────────────────────
@@ -44,43 +31,43 @@
  */
 @theme {
   /* 면 */
-  --color-canvas: #f3e7d8; /* 페이지 바탕 — 연한 종이(하늘) */
-  --color-card: #fff8ef; /* 카드·시트 — 크림(foam) */
-  --color-well: #f4e9db; /* 카드 안의 움푹한 칸, 입력창 */
-  --color-line: #e6d6c4; /* 가는 구분선 */
-  --color-line-strong: #cfafb8; /* 입력창·보조 버튼 테두리 — 시로 윤곽선과 같은 분홍빛 회색 */
+  --color-canvas: #e2dbc8; /* 페이지 바탕 — 연한 종이(하늘) */
+  --color-card: #e9e2d0; /* 카드·시트 — 크림(foam) */
+  --color-well: #d8d0bb; /* 카드 안의 움푹한 칸, 입력창 */
+  --color-line: #bfb39b; /* 가는 구분선 */
+  --color-line-strong: #a89a80; /* 입력창·보조 버튼 테두리 — 시로 윤곽선과 같은 분홍빛 회색 */
 
   /* 글자 */
-  --color-ink: #3a2a24; /* 먹 */
-  --color-ink-soft: #7a6058;
-  --color-ink-faint: #6f5850;
+  --color-ink: #3a2c22; /* 먹 */
+  --color-ink-soft: #5f5244;
+  --color-ink-faint: #6b5d4e;
 
   /* 강조 — 캐러멜 */
-  --color-crema: #96511c;
-  --color-crema-deep: #7a3f12;
-  --color-crema-soft: #fbe6d2;
-  --color-on-crema: #fff8ef;
+  --color-crema: #83461c;
+  --color-crema-deep: #6b3410;
+  --color-crema-soft: #e6d0b4;
+  --color-on-crema: #f3ecdc;
 
   /* 토끼 장식 — 귀 분홍, 당근, 잎. 장식에만 쓴다 */
   --color-blush: #f2c4ce;
   --color-blush-deep: #f2a7b3;
   --color-carrot: #e8955b;
   --color-leaf: #8fb58a;
-  --color-fur: #fff8ef;
+  --color-fur: #f3ecdc;
   --color-fur-line: #cfafb8;
 
   /* 의미색 */
-  --color-hot: #a63f29;
+  --color-hot: #963825;
   --color-hot-soft: #f7e2da;
   --color-ice: #2f607a;
   --color-ice-soft: #dee9ef;
-  --color-sage: #46703f;
+  --color-sage: #3f6338;
   --color-sage-soft: #e1ecdc;
   /* 차 — 말차에 푸른빛을 조금 섞은 색(두호 2026-12-11). 차 탭·차 레시피 강조에만. 대비: card 5.9, canvas 5.1, deep/soft 7.5 */
-  --color-tea: #2f6b5e;
-  --color-tea-deep: #1f4f45;
-  --color-tea-soft: #dcebe5;
-  --color-on-tea: #fff8ef;
+  --color-tea: #285d52;
+  --color-tea-deep: #1c463e;
+  --color-tea-soft: #cfdccf;
+  --color-on-tea: #f3ecdc;
   --color-danger: #a0362b;
   --color-danger-soft: #f6ddd8;
 
@@ -101,7 +88,7 @@
   --color-ill-glass: rgb(255 255 255 / 0.55);
 
   /* 배전도 */
-  --color-roast-light: #8a5a0e;
+  --color-roast-light: #7a4f0c;
   --color-roast-light-soft: #f5e6c8;
   --color-roast-medium: #83461c;
   --color-roast-medium-soft: #f0dcc7;
@@ -113,7 +100,7 @@
     'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Malgun Gothic',
     'Noto Sans KR', system-ui, sans-serif;
   --font-display: Fraunces, Georgia, 'Times New Roman', var(--font-sans);
-  --font-hand: 'Gaegu UI', 'Apple SD Gothic Neo', 'Noto Sans KR', var(--font-sans);
+  --font-hand: 'Apple Myungjo', 'Noto Serif KR', 'Nanum Myeongjo', Georgia, serif;
 
   --color-scrim: rgb(58 42 36 / 0.45); /* 시트 뒤를 덮는 막 */
 
@@ -127,25 +114,31 @@
   --text-sm: 0.9375rem;
   --text-sm--line-height: 1.4rem;
 
-  --shadow-card: 0 1px 0 rgb(92 61 46 / 0.06), 0 10px 28px -16px rgb(92 61 46 / 0.35);
-  --shadow-float: 0 10px 30px -8px rgb(92 61 46 / 0.45);
+  --shadow-card: none; /* 허브는 그림자를 쓰지 않는다 — 선으로만 나눈다 */
+  --shadow-float: 0 0 0 1px var(--color-line-strong);
 
   /* 움직임 — 토끼처럼 살짝 튕기는 스프링 */
   --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
   --ease-spring-soft: cubic-bezier(0.22, 1.25, 0.36, 1);
+
+  /* 모서리 — 허브의 메뉴판처럼 각지게(둥근 알약 단추 rounded-full 은 그대로) */
+  --radius-lg: 4px;
+  --radius-xl: 6px;
+  --radius-2xl: 6px;
+  --radius-3xl: 8px;
 }
 
 /* 다크 — 밤. 기기 설정을 따르되, 설정에서 고르면 그걸 우선한다. 카드는 밤에도 같은 모양, 하늘만 어두워진다. */
 @layer base {
   :root[data-theme='dark'] {
-    --color-canvas: #1c1724;
-    --color-card: #2a2233;
-    --color-well: #352c40;
-    --color-line: #3f3549;
-    --color-line-strong: #5a4d66;
-    --color-ink: #fff8ef;
-    --color-ink-soft: #c8bbb6;
-    --color-ink-faint: #a99c9d;
+    --color-canvas: #231d18;
+    --color-card: #2f2823;
+    --color-well: #3a322b;
+    --color-line: #4a3f36;
+    --color-line-strong: #5e5146;
+    --color-ink: #e7dcc8;
+    --color-ink-soft: #b3a794;
+    --color-ink-faint: #a69a88;
     --color-crema: #ffd98a;
     --color-crema-deep: #ffe4a8;
     --color-crema-soft: #3e3222;
@@ -184,22 +177,22 @@
     --color-roast-medium-soft: #3a2416;
     --color-roast-dark: #d9c6b3;
     --color-roast-dark-soft: #33271f;
-    --color-scrim: rgb(28 23 36 / 0.6);
-    --shadow-card: 0 1px 0 rgb(0 0 0 / 0.3), 0 12px 30px -18px rgb(0 0 0 / 0.8);
-    --shadow-float: 0 10px 30px -8px rgb(0 0 0 / 0.7);
+    --color-scrim: rgb(20 16 12 / 0.6);
+    --shadow-card: none;
+    --shadow-float: 0 0 0 1px var(--color-line-strong);
     color-scheme: dark;
   }
 
   @media (prefers-color-scheme: dark) {
     :root:not([data-theme='light']) {
-      --color-canvas: #1c1724;
-      --color-card: #2a2233;
-      --color-well: #352c40;
-      --color-line: #3f3549;
-      --color-line-strong: #5a4d66;
-      --color-ink: #fff8ef;
-      --color-ink-soft: #c8bbb6;
-      --color-ink-faint: #a99c9d;
+      --color-canvas: #231d18;
+      --color-card: #2f2823;
+      --color-well: #3a322b;
+      --color-line: #4a3f36;
+      --color-line-strong: #5e5146;
+      --color-ink: #e7dcc8;
+      --color-ink-soft: #b3a794;
+      --color-ink-faint: #a69a88;
       --color-crema: #ffd98a;
       --color-crema-deep: #ffe4a8;
       --color-crema-soft: #3e3222;
@@ -238,9 +231,9 @@
       --color-roast-medium-soft: #3a2416;
       --color-roast-dark: #d9c6b3;
       --color-roast-dark-soft: #33271f;
-      --color-scrim: rgb(28 23 36 / 0.6);
-      --shadow-card: 0 1px 0 rgb(0 0 0 / 0.3), 0 12px 30px -18px rgb(0 0 0 / 0.8);
-      --shadow-float: 0 10px 30px -8px rgb(0 0 0 / 0.7);
+      --color-scrim: rgb(20 16 12 / 0.6);
+      --shadow-card: none;
+      --shadow-float: 0 0 0 1px var(--color-line-strong);
       color-scheme: dark;
     }
   }
@@ -252,8 +245,8 @@
 
   body {
     @apply bg-canvas text-ink antialiased;
-    /* 종이 결 — 인라인 SVG 노이즈라 외부 리소스가 없다 */
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .35 0 0 0 0 .22 0 0 0 0 .12 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    /* 허브와 같은 가는 가로결(assets/site.css 의 body) */
+    background-image: repeating-linear-gradient(0deg, rgb(0 0 0 / 0.025) 0 1px, transparent 1px 3px);
     padding-bottom: env(safe-area-inset-bottom);
   }
 
@@ -279,10 +272,10 @@
   letter-spacing: -0.01em;
 }
 
-/* 손글씨 제목 — 코드에 적힌 고정 문구에만 (글꼴 서브셋 설명은 위 @font-face 참고) */
+/* 제목 — 허브 h1·h2 와 같은 명조(이름은 예전 손글씨 시절의 `hand` 그대로) */
 @utility hand {
   font-family: var(--font-hand);
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: -0.01em;
 }
 

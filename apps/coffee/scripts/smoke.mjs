@@ -26,7 +26,7 @@ const step = async (name, fn) => {
 
 await step('앱이 렌더링된다', async () => {
   const t = await page.textContent('h1');
-  if (!/my coffee recipe/i.test(t)) throw new Error(`제목: ${t}`);
+  if ((t ?? '').trim() !== '커피') throw new Error(`제목: ${t}`);
 });
 
 await step('17개 레시피가 HOT/ICE 묶음 카드 9장으로 보인다', async () => {

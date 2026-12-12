@@ -1,14 +1,8 @@
-import { KEYS, readJSON } from './storage';
-
-/** 'auto' = 기기 설정(라이트/다크)을 따른다. 기본은 라이트 — 연표 앱과 같다 */
+/**
+ * 'auto' = 기기 설정(라이트/다크)을 따른다. 커피·차는 허브 메뉴의 한 칸이라 허브 페이지처럼 늘 기기 설정을 따른다
+ * (두호 2026-12-12). 앱 안의 테마 고르기는 없앴다. 예전에 저장한 테마 값은 읽지 않는다.
+ */
 export type ThemePref = 'auto' | 'light' | 'dark';
-export const DEFAULT_THEME: ThemePref = 'light';
-
-export const THEME_OPTIONS: { id: ThemePref; label: string; hint: string }[] = [
-  { id: 'light', label: '라이트', hint: '연한 종이' },
-  { id: 'dark', label: '다크', hint: '밤' },
-  { id: 'auto', label: '시스템', hint: '기기 설정을 따름' },
-];
 
 /** <html data-theme> 를 맞춘다. 토큰 전환은 index.css 가 이 속성을 보고 한다. */
 export function applyTheme(pref: ThemePref): void {
@@ -36,11 +30,10 @@ function syncThemeColor(pref: ThemePref): void {
     // media 가 있는 meta 보다 앞에 두어야 먼저 매칭된다
     document.head.prepend(meta);
   }
-  meta.content = pref === 'dark' ? '#1c1724' : '#f3e7d8';
+  meta.content = pref === 'dark' ? '#231d18' : '#e2dbc8';
 }
 
-/** 첫 렌더 전에 저장된 테마를 입힌다 — 그러지 않으면 크림색이 번쩍했다가 어두워진다 */
+/** 첫 렌더 전에 입힌다 — 허브처럼 기기 설정을 따른다 */
 export function applyStoredTheme(): void {
-  const pref = readJSON<ThemePref>(KEYS.theme, DEFAULT_THEME);
-  applyTheme(pref === 'auto' || pref === 'dark' ? pref : 'light');
+  applyTheme('auto');
 }
