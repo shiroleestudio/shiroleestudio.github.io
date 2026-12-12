@@ -39,10 +39,9 @@ import { LogsView } from './components/LogsView';
 import { logsForRecipe } from './lib/dialIn';
 import { type Calibration, calibrationForBean, findGrinder } from './lib/grinders';
 import { ActiveBeanPicker } from './components/ActiveBeanPicker';
-import { Mascot, MascotFace } from './components/Mascot';
-import { DEFAULT_THEME, type ThemePref, applyTheme } from './lib/theme';
+import { Mascot } from './components/Mascot';
 import { type PourMotionPref, PourMotionContext } from './hooks/usePourMotion';
-import { HubHeader } from './components/HubHeader';
+import { HubFooter, HubHeader, PageHead } from './components/HubHeader';
 
 type Sheet =
   | { kind: 'detail'; id: string }
@@ -75,9 +74,7 @@ export default function App() {
   const [calibration, setCalibration] = usePersistentState<Calibration>(KEYS.grinderCalibration, {});
 
   const [activeBeanId, setActiveBeanId] = usePersistentState<string | null>(KEYS.activeBean, null);
-  const [theme, setTheme] = usePersistentState<ThemePref>(KEYS.theme, DEFAULT_THEME);
   const [pourMotion, setPourMotion] = usePersistentState<PourMotionPref>(KEYS.pourMotion, 'auto');
-  useEffect(() => applyTheme(theme), [theme]);
 
   // 저장 실패(용량 초과·시크릿 모드)는 조용히 넘기지 않는다 — 기록이 남은 줄 알았는데 없으면 안 되므로
   const [storageFailed, setStorageFailed] = useState(false);
@@ -204,29 +201,19 @@ export default function App() {
 
   return (
     <PourMotionContext.Provider value={pourMotion}>
-    <div className="min-h-screen pb-32">
+    <div className="min-h-screen">
       <HubHeader here="coffee" />
-      <header className="sticky top-0 z-20 border-b border-line bg-canvas/90 backdrop-blur-md">
-        <div className="mx-auto flex max-w-4xl items-center justify-between gap-3 px-5 py-3.5">
-          <div className="flex min-w-0 shrink-0 items-center gap-2.5">
-            {/* 시로 — 빅 히스토리 연표와 같은 자리, 같은 얼굴 */}
-            <MascotFace size={40} className="drop-shadow-[0_2px_3px_rgb(58_42_36_/_0.18)]" />
-            <div className="leading-none">
-              <p className="eyebrow text-[9.5px]">Home Brew Bar</p>
-              <h1 className="hand mt-0.5 text-[24px] leading-none tracking-tight text-ink">My Coffee Recipe</h1>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={() => setSheet({ kind: 'settings' })}
-            aria-label={`설정${myGrinderProfile ? ` (${myGrinderProfile.name})` : ''}`}
-            title={myGrinderProfile ? `설정 · ${myGrinderProfile.name}` : '설정'}
-            className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-line bg-card text-ink-soft shadow-card transition hover:text-ink"
-          >
-            <Icon name="grinder" size={18} />
-          </button>
-        </div>
-      </header>
+      <PageHead
+        title="커피"
+        onSettings={() => setSheet({ kind: 'settings' })}
+        settingsLabel={`설정${myGrinderProfile ? ` (${myGrinderProfile.name})` : ''}`}
+      >
+        <BottomNav
+          view={view}
+          onChange={setView}
+          counts={{ logs: brewLogs.length, beans: beans.filter((b) => !b.finished).length }}
+        />
+      </PageHead>
 
       {storageFailed && (
         <div role="alert" className="mx-auto max-w-4xl px-5 pt-4">
@@ -396,6 +383,8 @@ export default function App() {
         )}
       </main>
 
+      <HubFooter />
+
       {/* 레시피 추가 */}
       <button
         type="button"
@@ -403,17 +392,12 @@ export default function App() {
         onClick={() => setSheet({ kind: 'form', id: null })}
         aria-label="레시피 추가"
         title="레시피 추가"
-        className="fixed right-5 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-20 grid h-14 w-14 place-items-center rounded-full bg-ink text-canvas shadow-float transition hover:opacity-90"
+        className="fixed right-5 bottom-[calc(1.25rem+env(safe-area-inset-bottom))] z-20 grid h-14 w-14 place-items-center rounded-full bg-ink text-canvas shadow-float transition hover:opacity-90"
       >
         {/* 둥근 + 하나 — 글자 단추는 목록 오른쪽 수치 칸을 가렸다 */}
         <Icon name="plus" size={24} />
       </button>
 
-      <BottomNav
-        view={view}
-        onChange={setView}
-        counts={{ logs: brewLogs.length, beans: beans.filter((b) => !b.finished).length }}
-      />
 
       {detailRecipe && (
         <RecipeDetail
@@ -478,8 +462,6 @@ export default function App() {
           onCalibrationChange={setCalibration}
           soundOn={soundOn}
           onSoundChange={setSoundOn}
-          theme={theme}
-          onThemeChange={setTheme}
           pourMotion={pourMotion}
           onPourMotionChange={setPourMotion}
           customRecipes={customRecipes}

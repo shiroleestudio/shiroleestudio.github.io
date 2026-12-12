@@ -4,7 +4,7 @@
 
 - **정적 파일만.** 빌드 없음, 외부 스크립트·폰트·분석 도구 없음. 경로는 상대경로(`404.html` 만 절대경로).
 - **예외 하나: 커피·차 앱.** `coffee/` 와 `tea/` 는 `apps/coffee/` 에서 빌드한 결과물이라 손으로 고치지 않는다. 소스를 바꾸면 `apps/coffee` 에서 `npm run build`(두 앱을 함께 빌드) 해 `coffee/`·`tea/` 를 같은 커밋에 넣는다. 규칙은 `apps/coffee/AGENTS.md`(README '커피 앱' 절).
-- 머리말·꼬리말은 페이지마다 같은 마크업이다. 메뉴를 바꾸면 **모든 페이지**와 커피·차 앱의 머리말(`apps/coffee/src/components/HubHeader.tsx`, 다시 빌드)을 함께 고친다.
+- 머리말·꼬리말은 페이지마다 같은 마크업이다. 메뉴·꼬리말을 바꾸면 **모든 페이지**와 커피·차 앱의 머리말·꼬리말(`apps/coffee/src/components/HubHeader.tsx`, 다시 빌드)을 함께 고친다. 색을 바꾸면 `apps/coffee/src/index.css` 토큰도.
 - 소식은 `news/` 와 `feed.xml` 에 함께 넣고, 첫 화면의 소식은 3개를 유지한다. 새 페이지는 `sitemap.xml` 에도 넣는다.
 - 아직 공개되지 않은 곳은 링크하지 않는다. 게임은 플랫폼 상태를 적은 항목 하나로 둔다.
 - 시로 그래픽은 캐릭터 시트 확정 전 임시 표현 — `TODO(character-sheet)` 주석을 단다. 첫 화면 3D 건물은 README '시로의 집' 절.

@@ -40,3 +40,83 @@ export function HubHeader({ here }: { here: Here }) {
     </div>
   );
 }
+
+/** 허브 꼬리말 — 허브 페이지들의 <footer> 와 같은 내용·주소. 허브 꼬리말을 바꾸면 여기도 바꾼다. */
+export function HubFooter() {
+  const site: [string, string][] = [
+    ['../works/', '만드는 것'],
+    ['../news/', '소식'],
+    ['../about/', '시로 이야기'],
+    ['../support/', '자주 묻는 질문·문의'],
+    ['../privacy/', '개인정보처리방침'],
+  ];
+  const out: [string, string][] = [
+    ['https://www.youtube.com/@shiroleebunny', 'YouTube'],
+    ['https://github.com/shiroleestudio', 'GitHub'],
+    ['../feed.xml', 'RSS 소식 받기'],
+    ['mailto:shiroleestudio@gmail.com', 'shiroleestudio@gmail.com'],
+  ];
+  return (
+    <footer className="mt-12 border-t border-line bg-well py-7 text-xs text-ink-soft">
+      <div className="mx-auto grid max-w-4xl grid-cols-2 gap-6 px-5 leading-7 sm:grid-cols-3">
+        <div className="col-span-2 sm:col-span-1">
+          <span className="hand text-base text-ink">이시로스튜디오</span>
+          <br />
+          아기토끼 · 커피 · 우주 · 원목
+          <br />© 2026 SHIROLEESTUDIO
+        </div>
+        {[site, out].map((list, i) => (
+          <ul key={i}>
+            {list.map(([href, label]) => (
+              <li key={href}>
+                <a href={href} rel={href.startsWith('http') ? 'noopener' : undefined} className="hover:text-ink hover:underline">
+                  {label}
+                </a>
+              </li>
+            ))}
+          </ul>
+        ))}
+      </div>
+    </footer>
+  );
+}
+
+/**
+ * 허브 문서 페이지의 머리(빵부스러기 + 명조 제목)와 같은 모양. 앱의 자체 머리줄을 대신한다(두호 2026-12-12:
+ * 허브 안에 들어온 앱이니 따로 노는 머리말·꼬리말은 없앤다). 설정은 제목 줄 오른쪽의 글자 단추.
+ */
+export function PageHead({
+  title,
+  onSettings,
+  settingsLabel = '설정',
+  children,
+}: {
+  title: string;
+  onSettings: () => void;
+  settingsLabel?: string;
+  children?: React.ReactNode;
+}) {
+  return (
+    <div className="mx-auto max-w-4xl px-5 pt-6">
+      <p className="text-xs tracking-wide text-ink-soft">
+        <a href="../" className="underline decoration-line-strong underline-offset-4 hover:text-ink">
+          처음
+        </a>{' '}
+        / {title}
+      </p>
+      <div className="mt-2 flex items-baseline justify-between gap-3">
+        <h1 className="hand text-[28px] leading-tight text-ink">{title}</h1>
+        <button
+          type="button"
+          onClick={onSettings}
+          aria-label={settingsLabel}
+          title={settingsLabel}
+          className="shrink-0 text-sm text-ink-soft underline decoration-line-strong underline-offset-4 hover:text-ink"
+        >
+          설정
+        </button>
+      </div>
+      {children}
+    </div>
+  );
+}

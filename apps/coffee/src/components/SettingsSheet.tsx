@@ -3,7 +3,6 @@ import type { Bean, BrewLog, Recipe } from '../types';
 import { Icon } from './Icon';
 import { Modal } from './Modal';
 import { type Calibration, GRINDERS, findGrinder } from '../lib/grinders';
-import { THEME_OPTIONS, type ThemePref } from '../lib/theme';
 import type { PourMotionPref } from '../hooks/usePourMotion';
 import { isBean, isBrewLog, isRecipe } from '../lib/validate';
 
@@ -15,8 +14,6 @@ interface Props {
   onCalibrationChange: (c: Calibration) => void;
   soundOn: boolean;
   onSoundChange: (on: boolean) => void;
-  theme: ThemePref;
-  onThemeChange: (t: ThemePref) => void;
   pourMotion: PourMotionPref;
   onPourMotionChange: (p: PourMotionPref) => void;
   customRecipes: Recipe[];
@@ -41,8 +38,6 @@ export function SettingsSheet({
   onCalibrationChange,
   soundOn,
   onSoundChange,
-  theme,
-  onThemeChange,
   pourMotion,
   onPourMotionChange,
   customRecipes,
@@ -209,28 +204,6 @@ export function SettingsSheet({
           </section>
         )}
 
-        <section>
-          <h3 className="text-xs font-bold tracking-wider text-ink-soft uppercase">화면</h3>
-          <div className="mt-2 grid grid-cols-3 gap-1.5" role="radiogroup" aria-label="화면 테마">
-            {THEME_OPTIONS.map((opt) => (
-              <button
-                key={opt.id}
-                type="button"
-                role="radio"
-                aria-checked={theme === opt.id}
-                onClick={() => onThemeChange(opt.id)}
-                className={`rounded-full border px-2 py-2.5 text-center transition ${
-                  theme === opt.id
-                    ? 'border-transparent bg-ink text-canvas'
-                    : 'border-line bg-well text-ink-soft hover:border-line-strong'
-                }`}
-              >
-                <span className="block text-sm font-bold">{opt.label}</span>
-                <span className={`block text-xs ${theme === opt.id ? 'text-canvas/70' : 'text-ink-faint'}`}>{opt.hint}</span>
-              </button>
-            ))}
-          </div>
-        </section>
 
         <section>
           <h3 className="text-xs font-bold tracking-wider text-ink-soft uppercase">푸어 애니메이션</h3>

@@ -2,14 +2,12 @@ import { useEffect, useState } from 'react';
 import type { TeaRecipe } from './types';
 import { KEYS, STORAGE_ERROR_EVENT } from './lib/storage';
 import { isTeaRecipe, sanitizeList } from './lib/validate';
-import { DEFAULT_THEME, THEME_OPTIONS, type ThemePref, applyTheme } from './lib/theme';
 import { usePersistentState } from './hooks/usePersistentState';
 import { useServiceWorkerUpdate } from './hooks/useServiceWorkerUpdate';
-import { MascotFace } from './components/Mascot';
 import { Icon } from './components/Icon';
 import { Modal } from './components/Modal';
 import { TeaView } from './components/TeaView';
-import { HubHeader } from './components/HubHeader';
+import { HubFooter, HubHeader, PageHead } from './components/HubHeader';
 
 /**
  * 시로의 차 — 허브의 /tea/ (두호 2026-12-11: 차는 커피 앱 안이 아니라 스튜디오의 메뉴로 따로).
@@ -34,13 +32,11 @@ interface TeaBackup {
 
 export default function TeaApp() {
   const [teas, setTeas] = usePersistentState<TeaRecipe[]>(KEYS.teaRecipes, [], keepTeas);
-  const [theme, setTheme] = usePersistentState<ThemePref>(KEYS.theme, DEFAULT_THEME);
   const [soundOn, setSoundOn] = usePersistentState<boolean>(KEYS.soundOn, true);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [dropped] = useState(() => droppedOnLoad);
   const [storageFailed, setStorageFailed] = useState(false);
   const swUpdated = useServiceWorkerUpdate();
-  useEffect(() => applyTheme(theme), [theme]);
   useEffect(() => {
     const onError = () => setStorageFailed(true);
     window.addEventListener(STORAGE_ERROR_EVENT, onError);
@@ -48,30 +44,9 @@ export default function TeaApp() {
   }, []);
 
   return (
-    <div className="min-h-screen pb-16">
+    <div className="min-h-screen">
       <HubHeader here="tea" />
-      <header className="sticky top-0 z-20 border-b border-line bg-canvas/90 backdrop-blur-md">
-        <div className="mx-auto flex max-w-4xl items-center justify-between gap-3 px-5 py-3.5">
-          <div className="flex min-w-0 items-center gap-2.5">
-            {/* 시로 — 커피 앱·연표와 같은 얼굴. TODO(character-sheet) */}
-            <MascotFace size={40} className="drop-shadow-[0_2px_3px_rgb(58_42_36_/_0.18)]" />
-            <div className="leading-none">
-              <p className="eyebrow text-[9.5px] text-tea">Tea Room</p>
-              <h1 className="hand mt-0.5 text-[24px] leading-none tracking-tight text-ink">시로의 차</h1>
-            </div>
-          </div>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setSettingsOpen(true)}
-              aria-label="설정"
-              className="grid h-10 w-10 place-items-center rounded-full border border-line bg-card text-ink-soft shadow-card hover:text-ink"
-            >
-              <Icon name="leaf" size={18} />
-            </button>
-          </div>
-        </div>
-      </header>
+      <PageHead title="차" onSettings={() => setSettingsOpen(true)} />
 
       {(storageFailed || dropped > 0 || swUpdated) && (
         <div className="mx-auto max-w-4xl space-y-2 px-5 pt-4 text-sm">
@@ -106,12 +81,11 @@ export default function TeaApp() {
           onDelete={(id) => setTeas((prev) => prev.filter((t) => t.id !== id))}
         />
       </main>
+      <HubFooter />
 
       {settingsOpen && (
         <TeaSettings
           onClose={() => setSettingsOpen(false)}
-          theme={theme}
-          onThemeChange={setTheme}
           soundOn={soundOn}
           onSoundChange={setSoundOn}
           teas={teas}
@@ -130,16 +104,12 @@ export default function TeaApp() {
 
 function TeaSettings({
   onClose,
-  theme,
-  onThemeChange,
   soundOn,
   onSoundChange,
   teas,
   onImport,
 }: {
   onClose: () => void;
-  theme: ThemePref;
-  onThemeChange: (t: ThemePref) => void;
   soundOn: boolean;
   onSoundChange: (on: boolean) => void;
   teas: TeaRecipe[];
@@ -178,25 +148,6 @@ function TeaSettings({
         </button>
       </header>
       <div className="min-h-0 flex-1 space-y-6 overflow-y-auto overscroll-contain p-5">
-        <section>
-          <h3 className="text-xs font-bold tracking-wider text-ink-soft uppercase">화면</h3>
-          <div role="radiogroup" aria-label="화면 테마" className="mt-2 grid grid-cols-3 gap-1.5">
-            {THEME_OPTIONS.map((opt) => (
-              <button
-                key={opt.id}
-                type="button"
-                role="radio"
-                aria-checked={theme === opt.id}
-                onClick={() => onThemeChange(opt.id)}
-                className={`rounded-full border px-2 py-2.5 text-sm font-bold transition ${
-                  theme === opt.id ? 'border-tea bg-tea-soft text-tea-deep' : 'border-line bg-card text-ink-soft hover:bg-well'
-                }`}
-              >
-                {opt.label}
-              </button>
-            ))}
-          </div>
-        </section>
         <section>
           <h3 className="text-xs font-bold tracking-wider text-ink-soft uppercase">소리</h3>
           <button
