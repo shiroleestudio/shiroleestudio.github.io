@@ -86,7 +86,7 @@ export function FilterBar({ filters, onChange, favoriteCount }: Props) {
         </button>
       </div>
 
-      <div className="scrollbar-hide -mx-5 flex gap-1.5 overflow-x-auto px-5 pb-0.5">
+      <div className="scrollbar-hide -mx-4 flex gap-1.5 overflow-x-auto px-4 pb-0.5">
         <button
           type="button"
           aria-pressed={filters.favoritesOnly}
