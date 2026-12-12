@@ -7,7 +7,7 @@ type Here = 'coffee' | 'tea';
 
 const LINKS: { href: string; label: string; here?: Here }[] = [
   { href: '../works/', label: '만드는 것' },
-  { href: '../coffee/', label: '커피', here: 'coffee' },
+  { href: '../coffee/index.html', label: '커피', here: 'coffee' },
   { href: '../tea/', label: '차', here: 'tea' },
   { href: '../news/', label: '소식' },
   { href: '../about/', label: '시로 이야기' },
