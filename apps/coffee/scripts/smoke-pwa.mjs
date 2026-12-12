@@ -76,7 +76,8 @@ await step('매니페스트가 홈 화면 설치 조건을 갖춘다', async () 
   const res = await page.request.get(`${base}manifest.webmanifest`);
   const m = await res.json();
   if (m.display !== 'standalone') throw new Error(`display: ${m.display}`);
-  if (m.start_url !== './') throw new Error(`start_url: ${m.start_url} (하위 경로 배포에서 깨진다)`);
+  // 상대 주소여야 한다. 허브에서는 './index.html' — GitHub 가 폴더 주소 /coffee/ 만 옛 사이트로 넘겨서(README '커피 앱').
+  if (m.start_url !== './' && m.start_url !== './index.html') throw new Error(`start_url: ${m.start_url} (하위 경로 배포에서 깨진다)`);
   const sizes = m.icons.map((i) => i.sizes);
   if (!sizes.includes('192x192') || !sizes.includes('512x512')) throw new Error(`아이콘: ${sizes}`);
   for (const icon of m.icons) {

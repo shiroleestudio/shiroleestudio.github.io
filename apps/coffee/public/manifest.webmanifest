@@ -3,7 +3,7 @@
   "short_name": "커피 레시피",
   "description": "직접 모은 커피 레시피, 브루잉 타이머, 추출 기록",
   "lang": "ko",
-  "start_url": "./",
+  "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
