@@ -62,7 +62,11 @@ await step('처음 열면 Femobook A2 가 기본 그라인더다', async () => {
 });
 
 await step('한 화면에 레시피 타일이 여덟 개 넘게 들어간다', async () => {
-  const bottoms = await page.locator('article').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().bottom));
+  // 허브 머리말(메뉴) 아래, 커피 제목부터 한 화면 — 허브 머리말은 허브 페이지 공통이라 셈에서 뺀다(2026-12-12)
+  const hubHead = await page.locator('.hub-header').evaluate((e) => e.getBoundingClientRect().height);
+  const bottoms = await page
+    .locator('article')
+    .evaluateAll((els, h) => els.map((e) => e.getBoundingClientRect().bottom - h), hubHead);
   const inView = bottoms.filter((b) => b <= 844).length;
   if (inView < 6) throw new Error(`첫 화면에 ${inView}개`);
   const last = bottoms.at(-1) ?? 0;

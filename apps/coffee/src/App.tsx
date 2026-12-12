@@ -216,7 +216,7 @@ export default function App() {
       </PageHead>
 
       {storageFailed && (
-        <div role="alert" className="mx-auto max-w-4xl px-5 pt-4">
+        <div role="alert" className="hub-wrap pt-4">
           <p className="rounded-xl border border-danger/30 bg-danger-soft px-4 py-3 text-sm font-semibold text-danger">
             저장이 되지 않습니다. 시크릿 모드이거나 저장 공간이 찼을 수 있습니다 — 기록과 설정이 이 화면을 닫으면
             사라집니다. 설정 → 백업에서 내보내 두세요.
@@ -224,7 +224,7 @@ export default function App() {
         </div>
       )}
       {dropped > 0 && (
-        <div role="alert" className="mx-auto max-w-4xl px-5 pt-4">
+        <div role="alert" className="hub-wrap pt-4">
           <p className="rounded-xl border border-crema/25 bg-crema-soft px-4 py-3 text-sm text-ink">
             저장된 항목 {dropped}개의 모양이 맞지 않아 건너뛰었습니다. 손으로 고친 백업 파일을 불러왔다면 그 항목을
             확인해 주세요. 다음 저장 때 목록에서 빠집니다.
@@ -232,7 +232,7 @@ export default function App() {
         </div>
       )}
       {migrated > 0 && (
-        <div role="status" className="mx-auto max-w-4xl px-5 pt-4">
+        <div role="status" className="hub-wrap pt-4">
           <div className="flex items-center justify-between gap-3 rounded-xl border border-sage/25 bg-sage-soft px-4 py-2.5 text-sm">
             <span className="text-ink">
               커피 레시피가 이 주소로 이사했습니다. 옛 주소에 저장돼 있던 레시피·기록·원두·설정을 옮겨 왔어요.
@@ -248,7 +248,7 @@ export default function App() {
         </div>
       )}
       {swUpdated && (
-        <div className="mx-auto max-w-4xl px-5 pt-4">
+        <div className="hub-wrap pt-4">
           <div className="flex items-center justify-between gap-3 rounded-xl border border-sage/25 bg-sage-soft px-4 py-2.5 text-sm">
             <span className="font-semibold text-ink">새 버전이 준비됐습니다.</span>
             <button
@@ -263,7 +263,7 @@ export default function App() {
       )}
 
       {view === 'calc' && (
-        <main className="mx-auto max-w-4xl px-5 pt-5">
+        <main className="hub-wrap pt-5">
           <CalculatorView
             onBrew={(recipe) => {
               setCalcRecipe(recipe);
@@ -275,7 +275,7 @@ export default function App() {
       )}
 
       {view === 'logs' && (
-        <main className="mx-auto max-w-4xl px-5 pt-5">
+        <main className="hub-wrap pt-5">
           <LogsView
             logs={brewLogs}
             beans={beans}
@@ -290,7 +290,7 @@ export default function App() {
       )}
 
       {view === 'beans' && (
-        <main className="mx-auto max-w-4xl px-5 pt-5">
+        <main className="hub-wrap pt-5">
           <BeansView
             beans={beans}
             logs={brewLogs}
@@ -306,7 +306,7 @@ export default function App() {
         </main>
       )}
 
-      <main className={`mx-auto max-w-4xl px-5 pt-4 ${view === 'recipes' ? '' : 'hidden'}`}>
+      <main className={`hub-wrap pt-4 ${view === 'recipes' ? '' : 'hidden'}`}>
         <FilterBar filters={filters} onChange={patch} favoriteCount={favorites.size} />
 
         <div className="mt-3">
@@ -323,7 +323,7 @@ export default function App() {
         {recent.length > 0 && (
           <section aria-label="최근 내린 레시피" className="mt-5">
             <h2 className="hand mb-2 text-[20px] leading-none text-ink">최근 내린</h2>
-            <div className="scrollbar-hide -mx-5 flex gap-2 overflow-x-auto px-5 pb-0.5">
+            <div className="scrollbar-hide -mx-4 flex gap-2 overflow-x-auto px-4 pb-0.5">
               {recent.map((r) => (
                 <button
                   key={r.id}

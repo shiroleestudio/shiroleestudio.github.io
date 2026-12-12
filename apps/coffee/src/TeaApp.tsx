@@ -49,7 +49,7 @@ export default function TeaApp() {
       <PageHead title="차" onSettings={() => setSettingsOpen(true)} />
 
       {(storageFailed || dropped > 0 || swUpdated) && (
-        <div className="mx-auto max-w-4xl space-y-2 px-5 pt-4 text-sm">
+        <div className="hub-wrap space-y-2 pt-4 text-sm">
           {storageFailed && (
             <p role="alert" className="rounded-xl border border-danger/30 bg-danger-soft px-4 py-3 font-semibold text-danger">
               저장이 되지 않습니다. 시크릿 모드이거나 저장 공간이 찼을 수 있습니다 — 설정에서 백업을 내보내 두세요.
@@ -71,7 +71,7 @@ export default function TeaApp() {
         </div>
       )}
 
-      <main className="mx-auto max-w-4xl px-5 pt-5">
+      <main className="hub-wrap pt-5">
         <TeaView
           teas={teas}
           soundOn={soundOn}
