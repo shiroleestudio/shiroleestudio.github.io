@@ -1164,15 +1164,16 @@ def bake_lightmap(out_glb):
     sc.render.bake.margin = max(2, LM_SIZE // 512)   # 섬 간격(0.003×크기)의 절반 이하
     sc.render.bake.use_clear = True
     sc.render.bake.use_pass_color = False
-    # 해 (building.js 의 sun.position (-6, 14, 9) → 모델 좌표 (-6, -9, 14))
-    sun_data = bpy.data.lights.new('LM_SUN', 'SUN'); sun_data.energy = 3.0; sun_data.angle = math.radians(8.0)   # 각지름을 키워 창으로 든 해 그림자를 부드럽게(실내 벽의 날카로운 얼룩 방지)
-    sun_data.color = (1.0, 0.94, 0.85)
+    # 해: 노을(2026-12-14 두호 '노을'로 확정). building.js 의 SUN_LOW (-14, 4.4, -6) → 모델 좌표 (x, -z, y) = (-14, 6, 4.4).
+    # 반사광이 주황으로 튀고, 하늘빛은 남보라. 사이트 쪽 하늘·해 색을 바꾸면 여기도 맞춘다
+    sun_data = bpy.data.lights.new('LM_SUN', 'SUN'); sun_data.energy = 3.4; sun_data.angle = math.radians(8.0)   # 각지름을 키워 창으로 든 해 그림자를 부드럽게(실내 벽의 날카로운 얼룩 방지)
+    sun_data.color = (1.0, 0.6, 0.34)
     sun_ob = bpy.data.objects.new('LM_SUN', sun_data); sc.collection.objects.link(sun_ob)
-    sun_ob.rotation_euler = (-Vector((-6, -9, 14))).normalized().to_track_quat('-Z', 'Y').to_euler()
+    sun_ob.rotation_euler = (-Vector((-14, 6, 4.4))).normalized().to_track_quat('-Z', 'Y').to_euler()
     world = bpy.data.worlds.new('LM_WORLD') if sc.world is None else sc.world
     sc.world = world; world.use_nodes = True
     bg = world.node_tree.nodes.get('Background')
-    bg.inputs['Color'].default_value = (0.72, 0.76, 0.86, 1)
+    bg.inputs['Color'].default_value = (0.46, 0.46, 0.78, 1)   # 노을 하늘(남보라 천정 + 복숭아빛 지평선의 평균쯤)
     for o in bpy.data.objects:
         o.select_set(o in objs)
     bpy.context.view_layer.objects.active = objs[0]
@@ -1182,7 +1183,7 @@ def bake_lightmap(out_glb):
     sc.render.bake.use_pass_direct = False; sc.render.bake.use_pass_indirect = True
     bpy.ops.object.bake(type='DIFFUSE')
     # 베이크 2: 하늘만, 직접+반사
-    bg.inputs['Strength'].default_value = 0.85; sun_ob.hide_render = True
+    bg.inputs['Strength'].default_value = 0.7; sun_ob.hide_render = True
     for n in nodes_: n.image = img_sky
     sc.render.bake.use_pass_direct = True; sc.render.bake.use_pass_indirect = True
     bpy.ops.object.bake(type='DIFFUSE')

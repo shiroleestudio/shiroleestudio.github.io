@@ -2,12 +2,13 @@
 // 허브 첫 화면(/)의 주인공. 1층 찻집 · 2층 갤러리(화실+공방) · 3층 다락(놀이방·천문대) + 루프탑. 지붕 위 돔에서 망원경이 나온다.
 // 모델: house.glb (model/build_house.py 로 Blender 에서 만든다. 콘셉트 그림은 두호의 나노바나나 초안).
 // 그림체(3단계 그래픽 일신, 두호 2026-11-23: '8번 출구'급 실사 + 몽환적 판타지 동화풍): PBR 실사 재질(색·법선·거칠기 지도, 모델에 든 것) + 구운 구석 그늘(정점색)
-// + 해 그림자맵 + 하늘 환경광(PMREM) + 후처리(블룸·거리 안개·ACES 톤·색 보정·비네트·필름 그레인·약한 색수차). 배경은 셰이더 하늘(낮: 구름, 밤: 별·달).
+// + 해 그림자맵 + 하늘 환경광(PMREM) + 후처리(볼륨 빛·블룸·거리 안개·ACES 톤·색 보정·비네트·필름 그레인·약한 색수차). 배경은 셰이더 하늘(노을, 구름).
 // 1인칭 걷기만 있다(두호 2026-11-23: 게임처럼 이용하는 사이트, 조감도·둘러보기 모드는 뺐다): 마당에서 시작해 현관으로 들어가고, 서쪽 벽 계단으로 2층·루프탑,
 // 바깥 돌계단으로 지하실에 간다 (아래 '1인칭 걷기'). 메뉴(방 이름표 = 링크)는 그 방 가까이 갔을 때만 뜬다.
 // 지하실 한가운데에는 캠프파이어처럼 블랙홀이 떠서 돈다(blackhole.js, '블랙홀멍'). 보일 때만 저해상도 버퍼에 그리고, 방은 그 주황빛으로 물든다.
 // 가만히 있으면(조작 없음) 방이 서서히 어두워져 블랙홀만 남는다. 조작하면 바로 돌아온다.
-// 그림체는 둘: 실사(위) ↔ 노을(applyDusk — 낮은 해·빛줄기·물든 공기·잉크선, 2026-12-13). 조작 안내 줄의 단추로 고르고 hub-look 에 남는다.
+// 그림체는 '노을' 하나(2026-12-14 두호 확정: '실사처럼 보이면 진짜 실사가 아니어도 좋아, 마인크래프트 고품질 셰이더처럼'): 낮은 해·긴 그림자, 볼륨 빛(그림자맵으로 재는 빛안개),
+// 화면 빛줄기, 물든 공기, 잉크선, 흔들리는 잎, 창·실내 불. 라이트맵도 노을 해로 굽는다(model/build_house.py). 값은 applyLook() 한곳.
 // 캐릭터는 아직 없다. TODO(character-sheet).
 import * as THREE from 'three';
 import { GLTFLoader } from '../assets/vendor/three/addons/loaders/GLTFLoader.js';
@@ -17,7 +18,6 @@ const stage = document.getElementById('stage');
 const canvas = document.getElementById('scene');
 const labelLayer = document.getElementById('labels');
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
-const darkQuery = matchMedia('(prefers-color-scheme: dark)');
 
 // 방 ↔ 링크. 위치는 모델의 anchor_<id> 가 정한다.
 const ROOMS = [
@@ -49,21 +49,20 @@ const camera = new THREE.PerspectiveCamera(28, 1, 0.5, 200);
 
 const hemi = new THREE.HemisphereLight(0xfff6e4, 0x9c8a72, 0.55);
 const sun = new THREE.DirectionalLight(0xfff0d8, 3.0);
-sun.position.set(-6, 14, 9);
-const SUN_DIR = sun.position.clone().normalize();          // 셰이더가 같은 객체를 읽는다 — 그림체가 바뀌면 값만 바꾼다
-const SUN_HIGH = sun.position.clone(), SUN_LOW = new THREE.Vector3(-14, 4.4, -6);   // 실사(한낮) / 노을(해 높이 약 16°, 서북서 — 첫 화면에서 왼쪽 앞, 나무 틈으로 빛줄기)
+sun.position.set(-14, 4.4, -6);   // 노을 해: 높이 약 16°, 서북서 — 첫 화면에서 왼쪽 앞, 나무 틈으로 빛줄기. 바꾸면 build_house.py 의 라이트맵 해도
+const SUN_DIR = sun.position.clone().normalize();          // 셰이더가 같은 객체를 읽는다
 // 해 그림자: 집 전체(반지름 약 7m)를 덮는 직교 카메라 하나. 걷어 낸 벽은 그림자도 안 드리운다.
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
-sun.shadow.camera.left = sun.shadow.camera.bottom = -11;
-sun.shadow.camera.right = sun.shadow.camera.top = 11;
-sun.shadow.camera.near = 2; sun.shadow.camera.far = 40;
+sun.shadow.camera.left = sun.shadow.camera.bottom = -16;   // 낮은 해는 그림자가 길다
+sun.shadow.camera.right = sun.shadow.camera.top = 16;
+sun.shadow.camera.near = 2; sun.shadow.camera.far = 60;
 sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.04;
 scene.add(hemi, sun, sun.target);
-// 노을 그림체에서만 켜는 실내 등(1층 찻집·2층 갤러리). 그림자 없는 점광 둘 — 해 질 녘 실내가 하늘빛에 보랗게 뜨지 않고 따뜻하게
+// 실내 등(1층 찻집·2층 갤러리). 그림자 없는 점광 둘 — 해 질 녘 실내가 하늘빛에 보랗게 뜨지 않고 따뜻하게
 const lamps = [new THREE.PointLight(0xffa860, 0, 7, 2), new THREE.PointLight(0xffa860, 0, 6, 2)];
 lamps[0].position.set(0.3, 2.2, 0.0); lamps[1].position.set(-0.4, 5.0, -0.8);
-for (const l of lamps) { l.visible = false; scene.add(l); }
+for (const l of lamps) scene.add(l);
 // 지하실: 블랙홀(강착 원반)이 내는 주황빛. 지하에 있을 때만 켜고, 모닥불처럼 일렁인다
 const bhLight = new THREE.PointLight(0xff9a4e, 0, 9, 2);
 bhLight.position.copy(BH.CENTER);
@@ -118,6 +117,34 @@ const shaftMat = new THREE.ShaderMaterial({
       gl_FragColor = vec4(vec3(s / 18.0 * exp(-dot(o, o) * 1.6)), 1.0); }`,
   depthTest: false, depthWrite: false,
 });
+// 볼륨 빛(마인크래프트 셰이더 팩의 '볼류메트릭 라이트', 2026-12-14): 1/4 해상도에서 화소마다 눈→물체(최대 32 m)를 20걸음 걸으며
+// 해 그림자맵을 읽어 해가 드는 공기만 센다. 창으로 든 빛기둥, 나무·집 그늘이 공기 속에 줄로 보인다. 앞쪽 산란(해를 볼수록 밝다).
+// 그림자맵은 three 가 RGBA 에 깊이를 나눠 담는다(unpackRGBAToDepth 와 같은 식). 걸음 시작을 화소마다 흔들고 두 번 흐려 띠무늬를 지운다
+const volRT = mkRT(1, 1), volRT2 = mkRT(1, 1);
+const volMat = new THREE.ShaderMaterial({
+  uniforms: { tDepth: { value: rtColor.depthTexture }, tShadow: { value: null }, shadowMat: { value: new THREE.Matrix4() }, camWorld: { value: new THREE.Matrix4() },
+    invProj: { value: new THREE.Matrix4() }, near: { value: 0.1 }, far: { value: 80 }, sunDir: { value: SUN_DIR } },
+  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }',
+  fragmentShader: `uniform sampler2D tDepth, tShadow; uniform mat4 shadowMat, camWorld, invProj; uniform float near, far; uniform vec3 sunDir; varying vec2 vUv;
+    float lin(float z){ return (2.0*near*far)/(far+near-(z*2.0-1.0)*(far-near)); }
+    float ign(vec2 p){ return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }   // 섞인 기울기 잡음(띠 없이 고르게)
+    const vec4 UF = vec4(255.0/256.0, 255.0/256.0/256.0, 255.0/256.0/65536.0, 1.0/16777216.0);
+    void main(){
+      vec4 vp = invProj * vec4(vUv * 2.0 - 1.0, 1.0, 1.0); vec3 rv = normalize(vp.xyz / vp.w);
+      float tEnd = min(lin(texture2D(tDepth, vUv).r) / max(-rv.z, 0.05), 32.0);
+      vec3 ro = camWorld[3].xyz, rd = normalize(mat3(camWorld) * rv);
+      float dt = tEnd / 20.0, t = dt * ign(gl_FragCoord.xy), acc = 0.0;
+      for (int i = 0; i < 20; i++) {
+        vec4 sc = shadowMat * vec4(ro + rd * t, 1.0); sc.xyz /= sc.w;
+        float lit = 1.0;
+        if (sc.x > 0.0 && sc.x < 1.0 && sc.y > 0.0 && sc.y < 1.0 && sc.z < 1.0) lit = step(sc.z - 0.003, dot(texture2D(tShadow, sc.xy), UF));
+        acc += lit * exp(-t * 0.06) * dt; t += dt;
+      }
+      float mu = dot(rd, sunDir), g = 0.6;
+      float hg = (1.0 - g*g) / pow(1.0 + g*g - 2.0*g*mu, 1.5) * 0.08;      // 앞쪽 산란(헤니-그린스타인)
+      gl_FragColor = vec4(vec3(acc * (0.01 + hg * 0.12)), 1.0); }`,
+  depthTest: false, depthWrite: false,
+});
 const blurMat = new THREE.ShaderMaterial({
   uniforms: { src: { value: null }, dir: { value: new THREE.Vector2() }, thr: { value: 0 }, texel: { value: new THREE.Vector2() } },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }',
@@ -133,17 +160,17 @@ const post = new THREE.ShaderMaterial({
     tColor: { value: rtColor.texture }, tDepth: { value: rtColor.depthTexture }, tBloom: { value: bloomRT.b.texture }, tBloom2: { value: bloomRT.d.texture },
     texel: { value: new THREE.Vector2() }, near: { value: camera.near }, far: { value: camera.far }, time: { value: 0 },
     zen: { value: new THREE.Color() }, hor: { value: new THREE.Color() }, fogCol: { value: new THREE.Color() }, sunCol: { value: new THREE.Color() },
-    night: { value: 0.0 }, fogDensity: { value: 0.011 }, exposure: { value: 1.0 }, cloud: { value: 1.0 },
+    fogDensity: { value: 0.011 }, exposure: { value: 1.0 }, cloud: { value: 1.0 },
     camMat: { value: new THREE.Matrix3() }, tanV: { value: 0.5 }, aspect: { value: 1 }, sunDir: { value: SUN_DIR },
     tCover: { value: null }, fade: { value: 0.0 },   // 블랙홀멍: 블랙홀이 덮는 정도(화면 버퍼 알파)와 배경을 지우는 정도
     ssao: { value: 0.0 },                              // 화면 공간 구석 그늘 세기(리모델링 3, 2026-11-27). 0 이면 끔
-    look: { value: 0.0 },                              // 그림체: 0 = 실사(한낮), 1 = 노을(빛줄기·물든 공기·잉크선, 2026-12-13 두호 '이런 그래픽')
-    tShaft: { value: shaftRT.texture }, shaftOn: { value: 0.0 }, ink: { value: 0.0 },
+    tShaft: { value: shaftRT.texture }, shaftOn: { value: 0.0 }, ink: { value: 1.0 },   // 화면 빛줄기, 잉크선(지하실에서 0)
+    tVol: { value: volRT.texture }, volOn: { value: 0.0 },                              // 볼륨 빛(그림자맵으로 잰 빛안개)
     bhOn: { value: 0.0 },                              // 블랙홀이 그려지는 프레임(1): 블랙홀이 덮는 곳에는 필름 그레인을 넣지 않는다(검은 지평선 위의 알갱이가 자글거린다, 2026-11-27)
   },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }',
   fragmentShader: `
-    uniform sampler2D tColor, tDepth, tBloom, tBloom2, tCover, tShaft; uniform vec2 texel; uniform float near, far, night, fogDensity, exposure, fade, time, tanV, aspect, cloud, ssao, bhOn, look, shaftOn, ink;
+    uniform sampler2D tColor, tDepth, tBloom, tBloom2, tCover, tShaft, tVol; uniform vec2 texel; uniform float near, far, fogDensity, exposure, fade, time, tanV, aspect, cloud, ssao, bhOn, shaftOn, ink, volOn;
     uniform vec3 zen, hor, fogCol, sunCol, sunDir; uniform mat3 camMat; varying vec2 vUv;
     float lin(float z){ return (2.0*near*far)/(far+near-(z*2.0-1.0)*(far-near)); }
     float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233)))*43758.5453); }
@@ -154,25 +181,16 @@ const post = new THREE.ShaderMaterial({
     vec3 sky(vec3 d){
       float y = max(d.y, 0.0);
       vec3 c = mix(hor, zen, pow(y, 0.42));
-      c = mix(c, fogCol * 0.75, look * smoothstep(0.0, -0.3, d.y));        // 노을: 지평선 아래는 어스름(밝은 복숭아빛이 발밑까지 깔리지 않게)
+      c = mix(c, fogCol * 0.75, smoothstep(0.0, -0.3, d.y));               // 지평선 아래는 어스름(밝은 복숭아빛이 발밑까지 깔리지 않게)
       float sd = max(dot(d, sunDir), 0.0);
       c += sunCol * (pow(sd, 32.0) * 0.6 + pow(sd, 600.0) * 6.0);
-      c += look * sunCol * (pow(sd, 5.0) * 0.55 + pow(sd, 90.0) * 1.2) * (1.0 - smoothstep(0.0, 0.5, y));   // 노을: 해 둘레 지평선이 넓게 달아오른다
+      c += sunCol * (pow(sd, 5.0) * 0.55 + pow(sd, 90.0) * 1.2) * (1.0 - smoothstep(0.0, 0.5, y));   // 해 둘레 지평선이 넓게 달아오른다
       if (d.y > 0.01 && cloud > 0.0) {                                       // 구름: 하늘 평면에 투영한 fbm 세 층
         vec2 uv = d.xz / (d.y + 0.15) * 0.9 + vec2(time * 0.004, time * 0.0015);
         float n = vnoise(uv) * 0.55 + vnoise(uv * 2.1 + 3.0) * 0.3 + vnoise(uv * 4.3 + 7.0) * 0.15;
         float cl = smoothstep(0.52, 0.78, n) * smoothstep(0.0, 0.25, d.y) * cloud;
-        vec3 cc = mix(hor * 1.15, vec3(1.0, 0.98, 0.95), 0.5) * (1.0 - night * 0.8);
-        cc = mix(cc, mix(vec3(0.42, 0.33, 0.55), sunCol * 1.35, pow(sd, 2.5)), look);   // 노을: 해 쪽 구름은 주황, 반대쪽은 보랏빛
+        vec3 cc = mix(vec3(0.42, 0.33, 0.55), sunCol * 1.35, pow(sd, 2.5));   // 해 쪽 구름은 주황, 반대쪽은 보랏빛
         c = mix(c, cc, cl * 0.85);
-      }
-      if (night > 0.0) {
-        vec2 g = floor((d.xz / (d.y + 0.2)) * 160.0);
-        float st = step(0.985, hash(g + 3.0)) * (0.4 + 0.6 * hash(g + 9.0)) * smoothstep(0.05, 0.4, d.y);
-        c += night * st * vec3(0.9, 0.9, 1.0) * 0.8;
-        vec3 moon = normalize(vec3(0.55, 0.5, -0.6));
-        float md = dot(d, moon);
-        c += night * (smoothstep(0.9985, 0.9992, md) * vec3(1.0, 0.97, 0.9) * 2.0 + pow(max(md, 0.0), 80.0) * vec3(0.25, 0.3, 0.45));
       }
       return c;
     }
@@ -216,15 +234,16 @@ const post = new THREE.ShaderMaterial({
       }
       float fog = 1.0 - exp(-dz * fogDensity);
       vec3 fc = mix(fogCol, bg, 0.5);
-      if (look > 0.0) {                                                     // 물든 공기: 해 쪽은 주황, 반대쪽은 보라, 먼 곳일수록 하늘색에 녹는다
+      {                                                                     // 물든 공기: 해 쪽은 주황, 반대쪽은 보라, 먼 곳일수록 하늘색에 녹는다
         float sv = max(dot(dir, sunDir), 0.0);
         vec3 air = mix(fogCol, sunCol * 1.1, pow(sv, 3.0) * 0.85);
-        fc = mix(fc, mix(air, bg, 0.35), look);
-        fog = mix(fog, 1.0 - exp(-max(dz - 3.0, 0.0) * fogDensity), look);   // 코앞(3 m)은 맑게
+        fc = mix(air, bg, 0.35);
+        fog = 1.0 - exp(-max(dz - 3.0, 0.0) * fogDensity);                  // 코앞(3 m)은 맑게
       }
       col = mix(col, fc, fog * 0.9);
       col = mix(bg, col, c.a);
       if (shaftOn > 0.0) col += sunCol * texture2D(tShaft, vUv).r * shaftOn * (0.35 + 0.65 * (1.0 - c.a * 0.4));
+      if (volOn > 0.0) col += sunCol * texture2D(tVol, vUv).r * volOn;      // 볼륨 빛: 해가 드는 공기만 밝다 — 창·나무 그늘 사이로 빛기둥
       // 블룸 (밝은 창·블랙홀·해 무리가 번진다)
       col += texture2D(tBloom, vUv).rgb * 0.3 + texture2D(tBloom2, vUv).rgb * 0.2;
       // 톤: 노출 → ACES → 색 보정(그늘은 살짝 보라·파랑, 밝은 곳은 따뜻하게 — 몽환) → 채도
@@ -232,7 +251,7 @@ const post = new THREE.ShaderMaterial({
       float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
       col += vec3(0.018, 0.01, 0.038) * (1.0 - lum) * smoothstep(0.0, 0.06, lum);   // 순검정(블랙홀 지평선)은 그대로 둔다
       col = mix(col, col * vec3(1.03, 1.0, 0.96), lum);
-      col += look * (vec3(0.0, 0.004, 0.04) * (1.0 - lum) * smoothstep(0.0, 0.08, lum) + vec3(0.03, 0.008, -0.03) * lum);   // 노을: 그늘은 보라, 밝은 곳은 호박색
+      col += (vec3(0.0, 0.004, 0.04) * (1.0 - lum) * smoothstep(0.0, 0.08, lum) + vec3(0.03, 0.008, -0.03) * lum);   // 노을: 그늘은 보라, 밝은 곳은 호박색
       col = mix(vec3(lum), col, 1.12);
       col = mix(col, col * col * (3.0 - 2.0 * col), 0.2);                   // 살짝 S 자 대비
       col = pow(max(col, 0.0), vec3(1.0 / 2.2));
@@ -264,10 +283,11 @@ function blurPass(src, dst, dx, dy, thr) {
   renderer.setRenderTarget(dst); renderer.render(postScene, postCam);
 }
 const sunNdc = new THREE.Vector3();
+const VOL_STRENGTH = 0.6;     // 볼륨 빛 세기
 function composite() {
   // 빛줄기: 해가 화면 앞쪽(카메라 앞)이고 화면 둘레 안쪽 가까이에 있을 때만
   post.uniforms.shaftOn.value = 0;
-  if (look === 'dusk' && sun.visible) {
+  if (sun.visible) {
     sunNdc.copy(SUN_DIR).multiplyScalar(60).add(camera.position).project(camera);
     const ahead = sunNdc.z < 1, edge = Math.max(Math.abs(sunNdc.x), Math.abs(sunNdc.y));
     if (ahead && edge < 2.2) {
@@ -275,6 +295,16 @@ function composite() {
       postQuad.material = shaftMat; renderer.setRenderTarget(shaftRT); renderer.render(postScene, postCam);
       post.uniforms.shaftOn.value = 0.55 * (1 - THREE.MathUtils.smoothstep(edge, 1.2, 2.2));
     }
+  }
+  post.uniforms.volOn.value = 0;
+  if (sun.visible && sun.shadow.map) {                                     // 그림자맵은 첫 장면을 그린 뒤에 생긴다
+    const vu = volMat.uniforms;
+    vu.tShadow.value = sun.shadow.map.texture; vu.shadowMat.value.copy(sun.shadow.matrix);
+    vu.camWorld.value.copy(camera.matrixWorld); vu.invProj.value.copy(camera.projectionMatrixInverse);
+    vu.near.value = camera.near; vu.far.value = camera.far;
+    postQuad.material = volMat; renderer.setRenderTarget(volRT); renderer.render(postScene, postCam);
+    blurPass(volRT, volRT2, 1, 0, 0); blurPass(volRT2, volRT, 0, 1, 0);
+    post.uniforms.volOn.value = VOL_STRENGTH;
   }
   blurPass(rtColor, bloomRT.a, 1, 0, 1.5); blurPass(bloomRT.a, bloomRT.b, 0, 1, 0);
   blurPass(bloomRT.b, bloomRT.c, 1, 0, 0); blurPass(bloomRT.c, bloomRT.d, 0, 1, 0);
@@ -284,79 +314,28 @@ function composite() {
   renderer.setRenderTarget(null); renderer.render(postScene, postCam);
 }
 
-// 노을: 해가 낮게 서남서에서 들고, 하늘은 남보라→복숭아빛, 공기는 연보라로 물든다. 창에 불이 막 켜진다
-function applyDusk(u, e) {
+// 노을: 해가 낮게 서북서에서 들고, 하늘은 남보라→복숭아빛, 공기는 연보라로 물든다. 창에 불이 막 켜진다 (사이트 테마와 상관없이 늘 해 질 녘)
+function applyLook() {
+  const u = post.uniforms, e = skyEnvMat.uniforms;
   u.zen.value.setStyle('#2e3472', THREE.SRGBColorSpace);
   u.hor.value.setStyle('#f4a988', THREE.SRGBColorSpace);
   u.fogCol.value.setStyle('#76709f', THREE.SRGBColorSpace);
   u.sunCol.value.setStyle('#ffae6a', THREE.SRGBColorSpace);
-  u.night.value = 0;
   fogBase = 0.016; u.fogDensity.value = fogBase;
   u.exposure.value = 1.15;
   u.cloud.value = 0.75;
   e.zen.value.copy(u.zen.value); e.hor.value.copy(u.hor.value); e.sunCol.value.copy(u.sunCol.value);
   e.gnd.value.setStyle('#4a3a44', THREE.SRGBColorSpace);
   hemiBase = 0.34; hemi.intensity = hemiBase;
-  hemi.color.set(0x5c74cc); hemi.groundColor.set(0x4a3a44);              // 하늘빛은 보랏빛, 땅 반사는 붉은 흙빛
-  lmBoost = 0.38; for (const m of lmMats) m.lightMapIntensity = LM_SCALE * lmBoost;   // 라이트맵은 한낮 해로 구웠다 — 노을에서는 덜 쓴다
-  for (const m of glassMats) { m.emissiveIntensity = 3.4; m.emissive.setRGB(1.0, 0.58, 0.26); m.opacity = 0.72; m.envMapIntensity = 0.35; }
+  hemi.color.set(0x5c74cc); hemi.groundColor.set(0x4a3a44);              // 하늘빛은 푸른 보라, 땅 반사는 붉은 흙빛
+  for (const m of lmMats) m.lightMapIntensity = LM_SCALE * LM_BOOST;
+  for (const m of glassMats) { m.emissiveIntensity = 1.8; m.emissive.setRGB(1.0, 0.58, 0.26); m.opacity = 0.6; m.envMapIntensity = 0.35; }
   sun.intensity = 4.2;
   sun.color.set(0xff9446);
-  glowBoost = 2.6;
-  for (const m of glowMats) m.color.copy(m.userData.base).multiplyScalar(glowBoost);
+  for (const m of glowMats) m.color.copy(m.userData.base).multiplyScalar(GLOW_BOOST);
+  for (const l of lamps) l.intensity = 9;
   bakeEnvironment();
-  for (const l of lamps) { l.visible = true; l.intensity = 9; }
   scene.environmentIntensity = 0.5;                                        // 분홍 하늘이 실내 벽까지 물들이지 않게 — 실내 그늘은 푸른 어스름
-  dirty = true;
-}
-
-// ---- 그림체 ----
-// 'real' = 지금까지의 실사(한낮/밤은 사이트 테마), 'dusk' = 노을 그림체(2026-12-13 두호: 참고한 3D 웹게임 '이런 그래픽'으로).
-// 노을은 테마와 상관없이 해 질 녘이다. 고른 값은 브라우저에 남기고(hub-look), 주소 ?look=dusk|real 이 그보다 앞선다(비교·검토용).
-const LOOKS = ['real', 'dusk'];
-const lookParam = new URLSearchParams(location.search).get('look');
-let look = LOOKS.includes(lookParam) ? lookParam : (() => { try { return localStorage.getItem('hub-look'); } catch { return null; } })();
-if (!LOOKS.includes(look)) look = 'real';
-const lookBtn = document.getElementById('lookBtn');
-function setLook(l) {
-  look = l;
-  try { localStorage.setItem('hub-look', l); } catch {}
-  applyTheme();
-}
-if (lookBtn) lookBtn.addEventListener('click', () => setLook(look === 'dusk' ? 'real' : 'dusk'));
-
-function applyTheme() {
-  const dark = document.documentElement.dataset.theme === 'dark' || (darkQuery.matches && document.documentElement.dataset.theme !== 'light');
-  const u = post.uniforms, e = skyEnvMat.uniforms;
-  const dusk = look === 'dusk';
-  if (lookBtn) { lookBtn.setAttribute('aria-pressed', dusk ? 'true' : 'false'); lookBtn.textContent = dusk ? '그림체: 노을' : '그림체: 실사'; }
-  sun.position.copy(dusk ? SUN_LOW : SUN_HIGH); SUN_DIR.copy(sun.position).normalize();
-  const sc = sun.shadow.camera, ext = dusk ? 16 : 11;                   // 낮은 해는 그림자가 길다 — 그림자 상자를 넓힌다
-  sc.left = sc.bottom = -ext; sc.right = sc.top = ext; sc.far = dusk ? 60 : 40; sc.updateProjectionMatrix();
-  u.look.value = dusk ? 1 : 0; u.ink.value = dusk ? 1 : 0;
-  if (dusk) { applyDusk(u, e); return; }
-  scene.environmentIntensity = 1;
-  for (const l of lamps) l.visible = false;
-  // 낮: 연한 라벤더-파랑 하늘, 크림빛 지평선, 따뜻한 해. 밤: 먹빛 남색, 별·달, 차가운 달빛 — 창은 노랗게 빛난다
-  u.zen.value.setStyle(dark ? '#0d1226' : '#7f9bd0', THREE.SRGBColorSpace);
-  u.hor.value.setStyle(dark ? '#262c48' : '#eadfcb', THREE.SRGBColorSpace);
-  u.fogCol.value.setStyle(dark ? '#242c4c' : '#d9d2c8', THREE.SRGBColorSpace);
-  u.sunCol.value.setStyle(dark ? '#334066' : '#ffe2b0', THREE.SRGBColorSpace);
-  u.night.value = dark ? 1 : 0;
-  fogBase = dark ? 0.008 : 0.006; u.fogDensity.value = fogBase;
-  u.exposure.value = dark ? 1.5 : 1.2;   // 소유자 피드백(2026-11-24) '너무 어둡다' — 밤은 달빛이 충분히 비추게, 낮도 한 단 밝게
-  u.cloud.value = dark ? 0.35 : 1.0;
-  e.zen.value.copy(u.zen.value); e.hor.value.copy(u.hor.value); e.sunCol.value.copy(u.sunCol.value);
-  e.gnd.value.setStyle(dark ? '#141412' : '#6f6a55', THREE.SRGBColorSpace);
-  hemiBase = dark ? 0.6 : 0.42; hemi.intensity = hemiBase;      // 하늘빛의 큰 몫은 라이트맵이 맡는다(큰 면). 소품은 이 값만 받는다
-  lmBoost = dark ? 0.25 : 0.75; for (const m of lmMats) m.lightMapIntensity = LM_SCALE * lmBoost;   // 큰 면은 해 직접광(실시간) + 라이트맵(하늘·반사광)
-  for (const m of glassMats) { m.emissive.copy(m.userData.base); m.emissiveIntensity = dark ? 2.6 : 0.0; m.opacity = dark ? 0.7 : 0.42; m.envMapIntensity = dark ? 0.6 : 1.8; }
-  sun.intensity = dark ? 1.3 : 2.6;
-  sun.color.set(dark ? 0x9fb3e6 : 0xfff0d8);
-  hemi.color.set(dark ? 0x7f90b8 : 0xfff6e4); hemi.groundColor.set(0x9c8a72);
-  glowBoost = dark ? 3.2 : 1.6;
-  for (const m of glowMats) m.color.copy(m.userData.base).multiplyScalar(glowBoost);
-  bakeEnvironment();
   dirty = true;
 }
 
@@ -364,11 +343,11 @@ function applyTheme() {
 const anchors = {};              // anchor_<방id>: 이름표 자리
 let house = null, door = null;   // door: 현관 문짝 (원점이 경첩, 가까이 가면 연다)
 let dirty = true;
-let hemiBase = 0.55;         // 테마가 정한 하늘빛 세기 (지하실에서는 0.25 배로 어둡게)
-let fogBase = 0.011;          // 테마가 정한 안개 농도 (지하실에서는 0)
-let glowBoost = 1.6;          // 불 켜진 창·전구의 밝기 배율(HDR — 블룸이 번진다). 밤에 더 밝다
+let hemiBase = 0.34;         // 하늘빛 세기 (지하실에서는 0.25 배로 어둡게)
+let fogBase = 0.016;          // 안개 농도 (지하실에서는 0)
+const GLOW_BOOST = 2.6;       // 불 켜진 창·전구의 밝기 배율(HDR — 블룸이 번진다)
 const glowMats = [], glassMats = [];
-let lmBoost = 1.0;            // 라이트맵 세기 배율(낮 1, 밤 0.3)
+const LM_BOOST = 0.75;        // 라이트맵 세기 배율 (노을 해로 구운 반사광 + 남보라 하늘빛)
 
 // 라이트맵(build_house.py 가 Cycles 로 구운 해 반사광 + 하늘빛, 두 번째 UV). 값은 /LM_SCALE 로 저장돼 있어 세기를 LM_SCALE 로 되돌린다.
 // 밤에는 달빛이라 치고 약하게·푸르게. 소품·나무는 라이트맵이 없어(uv1 없음) 정점 AO 만 쓴다.
@@ -378,6 +357,7 @@ lightMap.colorSpace = THREE.SRGBColorSpace; lightMap.flipY = false; lightMap.ani
 lightMap.channel = 1;   // glTF TEXCOORD_1(uv1) 로 샘플링 — 기본 0 이면 색 텍스처 좌표로 아틀라스가 벽에 타일링돼 얼룩처럼 보인다
 const lmMats = [];
 const matCache = new Map();
+const leafTime = { value: 0 };   // 흔들리는 잎의 시계('동작 줄이기'면 멈춘다)
 function materialize(m, vc, lm) {
   // 모델의 PBR 재질(MeshStandardMaterial: 색·법선·거칠기 지도)을 그대로 쓰되, 구워 둔 구석 그늘(COLOR_0)을 곱하고 결이 뭉개지지 않게 한다
   const key = m.name + (vc ? '+vc' : '') + (lm ? '+lm' : '');
@@ -388,15 +368,26 @@ function materialize(m, vc, lm) {
       emissive: m.color.clone(), emissiveIntensity: 0, side: THREE.DoubleSide, depthWrite: false });
     out.userData.base = m.color.clone(); glassMats.push(out);
   } else if (m.name.startsWith('glow')) {           // 전구·줄 전등: 조명 없이 밝게 (HDR → 블룸)
-    out = new THREE.MeshBasicMaterial({ color: m.color.clone().multiplyScalar(glowBoost) });
+    out = new THREE.MeshBasicMaterial({ color: m.color.clone().multiplyScalar(GLOW_BOOST) });
     out.userData.base = m.color.clone(); glowMats.push(out);
   } else {
     out = m.clone();
     out.vertexColors = vc;
+    if (m.name === 'leafcard') {                    // 흔들리는 잎(셰이더 팩처럼): 잎 카드 꼭짓점을 바람결로 조금씩. 위치마다 위상이 달라 물결처럼 지나간다
+      out.onBeforeCompile = (sh) => {
+        sh.uniforms.leafTime = leafTime;
+        sh.vertexShader = 'uniform float leafTime;\n' + sh.vertexShader.replace('#include <begin_vertex>',
+          `#include <begin_vertex>
+          vec4 lw = modelMatrix * vec4(transformed, 1.0);
+          float sw = sin(leafTime * 1.6 + lw.x * 1.1 + lw.z * 0.8) * 0.03 + sin(leafTime * 3.7 + lw.y * 2.3 + lw.x) * 0.012;
+          transformed.x += sw; transformed.z += sw * 0.6; transformed.y += sw * 0.3;`);
+      };
+      out.customProgramCacheKey = () => 'leafsway';
+    }
     out.envMapIntensity = 0.6;
     for (const t of [out.map, out.normalMap, out.roughnessMap, out.metalnessMap]) if (t) t.anisotropy = renderer.capabilities.getMaxAnisotropy();
     if (out.normalMap) out.normalScale.set(0.9, 0.9);
-    if (lm) { out.lightMap = lightMap; out.lightMapIntensity = LM_SCALE * lmBoost; lmMats.push(out); }
+    if (lm) { out.lightMap = lightMap; out.lightMapIntensity = LM_SCALE * LM_BOOST; lmMats.push(out); }
   }
   matCache.set(key, out);
   return out;
@@ -421,6 +412,7 @@ new GLTFLoader().load(new URL('house.glb', import.meta.url).href, (gltf) => {
     if (o.name === 'door') door = o;
   });
   scene.add(house);
+  applyLook();                                                            // 모델의 재질(창·라이트맵·전구)에도 값을 입힌다
   sun.target.position.set(0, 0, 0);
   loading.remove();
   startWalk();
@@ -563,6 +555,7 @@ function resize() {
   bloomRT.a.setSize((w * pr) >> 2, (h * pr) >> 2); bloomRT.b.setSize((w * pr) >> 2, (h * pr) >> 2);
   bloomRT.c.setSize((w * pr) >> 3, (h * pr) >> 3); bloomRT.d.setSize((w * pr) >> 3, (h * pr) >> 3);
   shaftRT.setSize((w * pr) >> 2, (h * pr) >> 2);
+  volRT.setSize((w * pr) >> 2, (h * pr) >> 2); volRT2.setSize((w * pr) >> 2, (h * pr) >> 2);
   bhResize();
   post.uniforms.texel.value.set(1 / (w * pr), 1 / (h * pr));
   camera.aspect = w / h;
@@ -571,17 +564,18 @@ function resize() {
   dirty = true;
 }
 new ResizeObserver(resize).observe(stage);
-darkQuery.addEventListener('change', applyTheme);
-applyTheme();
+applyLook();
 
 // ---- 매 프레임 ----
 const v = new THREE.Vector3();
-let lastT = performance.now();
+let lastT = performance.now(), lastDraw = 0;
 function frame() {
   const now = performance.now(); const dt = Math.min(0.05, (now - lastT) / 1000); lastT = now;
   if (house) walkStep(dt);
+  if (house && !dirty && !reduceMotion.matches && now - lastDraw > 33) dirty = true;   // 잎·구름이 움직이니 가만히 있어도 30fps 로 다시 그린다
   if (house && dirty) {
-    dirty = false;
+    dirty = false; lastDraw = now;
+    leafTime.value = reduceMotion.matches ? 0 : now / 1000;
     camera.position.set(player.x, player.y + eyeH, player.z);   // 눈높이에서 보는 방향대로
     camera.rotation.set(wPitch, wYaw, 0, 'YXZ');                 // 좌우(yaw) 먼저, 그 다음 위아래 — 기본 XYZ 면 고개를 든 채 돌 때 시선이 비스듬히 밀린다
     camera.updateMatrixWorld(true);
@@ -602,7 +596,7 @@ function frame() {
     // 1) 장면(HDR) 2) 블룸 3) 합성
     post.uniforms.time.value = reduceMotion.matches ? 0 : now / 1000;
     post.uniforms.fogDensity.value = inCellar ? 0 : fogBase;
-    post.uniforms.ink.value = look === 'dusk' && !inCellar ? 1 : 0;   // 지하실(블랙홀)에는 잉크선을 긋지 않는다
+    post.uniforms.ink.value = inCellar ? 0 : 1;                            // 지하실(블랙홀)에는 잉크선·판 어긋남을 긋지 않는다
     renderer.setRenderTarget(rtColor); renderer.clear(); renderer.render(scene, camera);
     composite();
 
@@ -778,7 +772,7 @@ addEventListener('keydown', (e) => {
 addEventListener('keyup', (e) => { if (KEYMAP[e.code]) keys.delete(KEYMAP[e.code]); });
 addEventListener('blur', () => keys.clear());
 // 검토 스크립트(model/check.js)가 쓰는 손잡이. 사이트 기능이 아니다
-window.__house = { get player() { return player; }, get walking() { return true; }, get near() { return nearRoom; }, get blackhole() { return bhOn; }, get bhQ() { return bhQ; }, set bhQ(q) { bhQ = q; bhLock = true; bhResize(); }, get fade() { return fade; }, idle(start, dur) { IDLE.start = start; IDLE.dur = dur; }, teleport(x, y, z, yaw) { player.set(x, y, z); if (yaw !== undefined) wYaw = yaw; touched(); dirty = true; }, canStand, surfaceAt, look(yaw, pitch) { wYaw = yaw; wPitch = pitch; dirty = true; }, get lookMode() { return look; }, setLook };
+window.__house = { get player() { return player; }, get walking() { return true; }, get near() { return nearRoom; }, get blackhole() { return bhOn; }, get bhQ() { return bhQ; }, set bhQ(q) { bhQ = q; bhLock = true; bhResize(); }, get fade() { return fade; }, idle(start, dur) { IDLE.start = start; IDLE.dur = dur; }, teleport(x, y, z, yaw) { player.set(x, y, z); if (yaw !== undefined) wYaw = yaw; touched(); dirty = true; }, canStand, surfaceAt, look(yaw, pitch) { wYaw = yaw; wPitch = pitch; dirty = true; } };
 
 // 이름표(메뉴): 가까운 방 하나만, 그 자리 위에 뜬다
 function placeLabels() {
