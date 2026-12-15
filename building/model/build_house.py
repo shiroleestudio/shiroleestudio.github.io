@@ -32,6 +32,7 @@ COL = {
     'door': '#2f3640', 'rug': '#b89a7a', 'red': '#a85a48', 'cream': '#ece4d2',
     'blanket': '#8d98a0', 'jar': '#cfc8b4', 'coffee': '#5b4130',
     'glow': '#f0d394', 'glowbulb': '#f6e2b0',
+    'logend': '#b38c62',   # 통나무 마구리(나이테 쪽, 2026-12-15 새로 짓기)
 }
 
 def srgb_to_lin(c):
@@ -73,12 +74,42 @@ def _obj_from_bm(bm, name, matkey, grp, smooth=False):
     GROUPS[grp]['objs'].append(ob)
     return ob
 
-def box(grp, matkey, center, size, rot=(0, 0, 0)):
+def box(grp, matkey, center, size, rot=(0, 0, 0), bev=0.0):
+    """bev > 0 이면 모서리를 그만큼(m) 깎는다(한 단 모따기). 각진 상자 모서리에 빛이 걸려 손으로 다듬은 나무처럼 보인다(2026-12-15 새로 짓기)."""
     bm = bmesh.new()
     bmesh.ops.create_cube(bm, size=1.0)
-    M = Matrix.Translation(Vector(center)) @ _rot(rot) @ Matrix.Diagonal((*size, 1))
-    bm.transform(M)
+    bm.transform(Matrix.Diagonal((*size, 1)))
+    if bev > 0:
+        b = min(bev, min(size) * 0.3)
+        bmesh.ops.bevel(bm, geom=list(bm.edges) + list(bm.verts), offset=b, offset_type='OFFSET', segments=1, profile=0.5, affect='EDGES', clamp_overlap=True)
+    bm.transform(Matrix.Translation(Vector(center)) @ _rot(rot))
     return _obj_from_bm(bm, 'box', matkey, grp)
+
+def hexa(grp, matkey, p):
+    """꼭짓점 8개(순서: a0 b0 a1 b1 c0 d0 c1 d1 — 첫째 축 2 × 둘째 축 2 × 셋째 축 2)로 된 육면체. 기울어진 너와처럼 상자가 아닌 판."""
+    bm = bmesh.new()
+    v = [bm.verts.new(tuple(q)) for q in p]
+    idx = lambda i, j, k: i * 4 + j * 2 + k
+    for f in (((0, 0, 0), (0, 1, 0), (0, 1, 1), (0, 0, 1)), ((1, 0, 0), (1, 0, 1), (1, 1, 1), (1, 1, 0)),
+              ((0, 0, 0), (0, 0, 1), (1, 0, 1), (1, 0, 0)), ((0, 1, 0), (1, 1, 0), (1, 1, 1), (0, 1, 1)),
+              ((0, 0, 0), (1, 0, 0), (1, 1, 0), (0, 1, 0)), ((0, 0, 1), (0, 1, 1), (1, 1, 1), (1, 0, 1))):
+        bm.faces.new([v[idx(*c)] for c in f])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    return _obj_from_bm(bm, 'hexa', matkey, grp)
+
+def rock(grp, matkey, center, size, rot=(0, 0, 0), seed=0, jit=0.18):
+    """다듬은 돌 하나: 모따기한 상자의 꼭짓점을 조금씩 흔들어 손으로 깬 돌처럼 (굴뚝·주춧돌)."""
+    rng = random.Random(seed)
+    bm = bmesh.new()
+    bmesh.ops.create_cube(bm, size=1.0)
+    bm.transform(Matrix.Diagonal((*size, 1)))
+    bmesh.ops.bevel(bm, geom=list(bm.edges) + list(bm.verts), offset=min(size) * 0.22, offset_type='OFFSET', segments=1, profile=0.5, affect='EDGES', clamp_overlap=True)
+    for v in bm.verts:
+        v.co.x += rng.uniform(-jit, jit) * size[0] * 0.3
+        v.co.y += rng.uniform(-jit, jit) * size[1] * 0.3
+        v.co.z += rng.uniform(-jit, jit) * size[2] * 0.3
+    bm.transform(Matrix.Translation(Vector(center)) @ _rot(rot))
+    return _obj_from_bm(bm, 'rock', matkey, grp)
 
 def cyl(grp, matkey, center, r, h, axis='Z', seg=10, r2=None, rot=None, smooth=True):
     bm = bmesh.new()
@@ -211,8 +242,8 @@ def wpos(side, u, v, n):
 def wsize(side, lu, lv, ln):
     return (lu, ln, lv) if side in 'SN' else (ln, lu, lv)
 
-def wbox(grp, matkey, side, u, v, n, lu, lv, ln):
-    return box(grp, matkey, wpos(side, u, v, n), wsize(side, lu, lv, ln))
+def wbox(grp, matkey, side, u, v, n, lu, lv, ln, bev=0.0):
+    return box(grp, matkey, wpos(side, u, v, n), wsize(side, lu, lv, ln), bev=bev)
 
 def wlen(side):
     return W if side in 'SN' else D
@@ -242,24 +273,24 @@ def rect_minus(grp, matkey, side, u_span, v_span, n, ln, openings):
 
 def window(grp, side, u0, u1, v0, v1, cross=True, n=0.0, glow='glow'):
     fw, fd = 0.09, T + 0.08
-    wbox(grp, 'wood2', side, (u0 + u1) / 2, v0 - fw / 2, n, u1 - u0 + 2 * fw, fw, fd + 0.04)   # 창턱
-    wbox(grp, 'wood2', side, (u0 + u1) / 2, v1 + fw / 2, n, u1 - u0 + 2 * fw, fw, fd)
-    wbox(grp, 'wood2', side, u0 - fw / 2, (v0 + v1) / 2, n, fw, v1 - v0, fd)
-    wbox(grp, 'wood2', side, u1 + fw / 2, (v0 + v1) / 2, n, fw, v1 - v0, fd)
+    wbox(grp, 'wood2', side, (u0 + u1) / 2, v0 - fw / 2, n, u1 - u0 + 2 * fw, fw, fd + 0.04, bev=0.012)   # 창턱
+    wbox(grp, 'wood2', side, (u0 + u1) / 2, v1 + fw / 2, n, u1 - u0 + 2 * fw, fw, fd, bev=0.012)
+    wbox(grp, 'wood2', side, u0 - fw / 2, (v0 + v1) / 2, n, fw, v1 - v0, fd, bev=0.012)
+    wbox(grp, 'wood2', side, u1 + fw / 2, (v0 + v1) / 2, n, fw, v1 - v0, fd, bev=0.012)
     wbox(grp, glow, side, (u0 + u1) / 2, (v0 + v1) / 2, n - 0.02, u1 - u0, v1 - v0, 0.03)
     # 디테일(2026-12-01 두호 '디테일 작업'): 바깥 창턱 돌출(물끊기)·몰딩 띠, 안쪽 창턱 선반, 가는 살(0.035) 격자
-    wbox(grp, 'wood2', side, (u0 + u1) / 2, v0 - fw - 0.02, n + fd / 2 - 0.02, u1 - u0 + 2 * fw + 0.1, 0.04, 0.16)       # 바깥 창턱
-    wbox(grp, 'plank2', side, (u0 + u1) / 2, v0 - fw - 0.015, n - fd / 2 - 0.07, u1 - u0 + 2 * fw + 0.04, 0.03, 0.22)   # 안쪽 선반
+    wbox(grp, 'wood2', side, (u0 + u1) / 2, v0 - fw - 0.02, n + fd / 2 - 0.02, u1 - u0 + 2 * fw + 0.1, 0.04, 0.16, bev=0.012)       # 바깥 창턱
+    wbox(grp, 'plank2', side, (u0 + u1) / 2, v0 - fw - 0.015, n - fd / 2 - 0.07, u1 - u0 + 2 * fw + 0.04, 0.03, 0.22, bev=0.012)   # 안쪽 선반
     for uu in (u0 - fw - 0.03, u1 + fw + 0.03):
-        wbox(grp, 'plank2', side, uu, (v0 + v1) / 2 + 0.03, n + fd / 2 - 0.045, 0.06, v1 - v0 + 2 * fw + 0.06, 0.03)     # 바깥 몰딩 세로(통나무 볼록면에 반쯤 묻힌다)
-    wbox(grp, 'plank2', side, (u0 + u1) / 2, v1 + fw + 0.03, n + fd / 2 - 0.045, u1 - u0 + 2 * fw + 0.12, 0.06, 0.03)    # 바깥 몰딩 위
+        wbox(grp, 'plank2', side, uu, (v0 + v1) / 2 + 0.03, n + fd / 2 - 0.045, 0.06, v1 - v0 + 2 * fw + 0.06, 0.03, bev=0.012)     # 바깥 몰딩 세로(통나무 볼록면에 반쯤 묻힌다)
+    wbox(grp, 'plank2', side, (u0 + u1) / 2, v1 + fw + 0.03, n + fd / 2 - 0.045, u1 - u0 + 2 * fw + 0.12, 0.06, 0.03, bev=0.012)    # 바깥 몰딩 위
     if cross:
         ncol = 2 if u1 - u0 > 1.0 else 1
         for k in range(1, ncol + 1):
-            wbox(grp, 'wood2', side, u0 + (u1 - u0) * k / (ncol + 1), (v0 + v1) / 2, n + 0.01, 0.035, v1 - v0, 0.05)
+            wbox(grp, 'wood2', side, u0 + (u1 - u0) * k / (ncol + 1), (v0 + v1) / 2, n + 0.01, 0.035, v1 - v0, 0.05, bev=0.012)
         nrow = 2 if v1 - v0 > 0.9 else 1
         for k in range(1, nrow + 1):
-            wbox(grp, 'wood2', side, (u0 + u1) / 2, v0 + (v1 - v0) * k / (nrow + 1), n + 0.01, u1 - u0, 0.035, 0.05)
+            wbox(grp, 'wood2', side, (u0 + u1) / 2, v0 + (v1 - v0) * k / (nrow + 1), n + 0.01, u1 - u0, 0.035, 0.05, bev=0.012)
 
 # ---------------------------------------------------------------- 1층: 통나무 벽
 OPEN1 = {
@@ -273,13 +304,27 @@ for side in 'SNEW':
     L = wlen(side)
     ops = OPEN1[side]
     rows = 11
+    lrng = random.Random({'S': 11, 'N': 12, 'E': 13, 'W': 14}[side])
+    ax_ = 'X' if side in 'SN' else 'Y'
     for k in range(rows):
         v = 0.12 + k * 0.24
         holes = [(o[0], o[1]) for o in ops if o[2] - 0.1 < v < o[3] + 0.1]
-        ext = 0.18 if (k % 2 == (0 if side in 'SN' else 1)) else 0.02    # 모서리에서 엇갈려 튀어나온 통나무 끝
-        for s0, s1 in subtract((-L / 2 - ext, L / 2 + ext), holes):
-            c = wpos(side, (s0 + s1) / 2, v, 0)
-            cyl(g, 'log' if k % 3 else 'log2', c, 0.128, s1 - s0, axis='X' if side in 'SN' else 'Y', seg=14)   # 14각(2026-11-27 리모델링 3 '통나무 둥글리기', 전엔 8각)
+        # 새로 짓기(2026-12-15): 통나무마다 굵기·끝 굵기·앞뒤 위치를 조금씩 달리하고(손으로 깎은 통나무), 모서리에서는 한 단 걸러
+        # 길게(0.24~0.3 m) 엇갈려 튀어나와 맞춤(새들 노치)처럼 보이게 한다. 튀어나온 끝에는 밝은 나이테 마구리를 붙인다.
+        out_ = (k % 2 == (0 if side in 'SN' else 1))
+        e0 = lrng.uniform(0.24, 0.3) if out_ else 0.02
+        e1 = lrng.uniform(0.24, 0.3) if out_ else 0.02
+        r = lrng.uniform(0.122, 0.134)
+        nj = lrng.uniform(-0.012, 0.012)
+        segs = subtract((-L / 2 - e0, L / 2 + e1), holes)
+        for s0, s1 in segs:
+            c = wpos(side, (s0 + s1) / 2, v + lrng.uniform(-0.006, 0.006), nj)
+            cyl(g, 'log' if (k + int(s0 * 3)) % 3 else 'log2', c, r, s1 - s0, axis=ax_, seg=14, r2=r * lrng.uniform(0.9, 0.97))   # 14각(2026-11-27), 끝이 가는 통나무
+        if out_:
+            for uu, sg in ((-L / 2 - e0, -1), (L / 2 + e1, 1)):
+                if not segs or not (segs[0][0] - 0.01 <= uu <= segs[-1][1] + 0.01):
+                    continue
+                cyl(g, 'logend', wpos(side, uu + sg * 0.004, v, nj), r * 0.93, 0.012, axis=ax_, seg=14)   # 마구리
     rect_minus(g, 'plaster', side, (-L / 2 + T, L / 2 - T), (0.06, H1), -T / 2 - 0.02, 0.04, ops)
     for o in ops:
         if o[4] == 'win':
@@ -311,14 +356,14 @@ for side in 'SNEW':
 # 띠보 (층 사이) — 앞뒤 면에 붙여 같이 걷힌다
 for side in 'SNEW':
     g = f'f1_wall_{side}'
-    wbox(g, 'beam', side, 0, H1 + BAND / 2, 0.04, wlen(side) + 0.3, BAND, T + 0.08)
+    wbox(g, 'beam', side, 0, H1 + BAND / 2, 0.04, wlen(side) + 0.3, BAND, T + 0.08, bev=0.025)
 
 # 모서리 기둥 (앞·뒤 벽에 속함)
 for sx in (-1, 1):
     for sy, side in ((-1, 'S'), (1, 'N')):
         x, y = sx * (W / 2 - 0.06), sy * (D / 2 - 0.06)
-        cyl(f'f1_wall_{side}', 'log2', (x, y, (H1 + BAND) / 2), 0.17, H1 + BAND, seg=10)
-        cyl(group(f'f2_wall_{side}', 2, side), 'log2', (x, y, Z2 + H2 / 2 + 0.1), 0.15, H2 + 0.2, seg=10)
+        # 1층 모서리는 기둥 없이 통나무 끝이 엇갈려 맞물린다(2026-12-15). 2층은 각진 귀기둥(콘셉트 그림의 굵은 각재)
+        box(group(f'f2_wall_{side}', 2, side), 'beam', (x + sx * 0.03, y + sy * 0.03, Z2 + H2 / 2 + 0.1), (0.24, 0.24, H2 + 0.2), bev=0.02)
 
 # ---------------------------------------------------------------- 2층: 세로 널빤지 벽
 OPEN2 = {
@@ -331,19 +376,26 @@ for side in 'SNEW':
     g = group(f'f2_wall_{side}', 2, side)
     L = wlen(side)
     ops = [(a, b, Z2 + c, Z2 + d, k) for a, b, c, d, k in OPEN2[side]]
-    pw = 0.3
-    n_pl = int(L / pw)
-    for i in range(n_pl):
-        u0 = -L / 2 + i * pw
-        u1 = u0 + pw - 0.015
+    # 새로 짓기(2026-12-15): 너비가 제각각인 세로 널(0.2~0.36 m) + 이음매를 덮는 쫄대(board-and-batten). 널은 앞뒤로 조금씩 들쭉날쭉.
+    prng = random.Random({'S': 21, 'N': 22, 'E': 23, 'W': 24}[side])
+    edges_ = [-L / 2]
+    while edges_[-1] < L / 2 - 0.2:
+        edges_.append(min(L / 2, edges_[-1] + prng.uniform(0.2, 0.36)))
+    edges_[-1] = L / 2
+    for i, (u0, u1) in enumerate(zip(edges_, edges_[1:])):
         mid = (u0 + u1) / 2
         holes = [(o[2], o[3]) for o in ops if o[0] - 0.02 < mid < o[1] + 0.02]
+        nn = 0.03 + prng.uniform(-0.008, 0.008)
         for v0, v1 in subtract((Z2, Z2 + H2 + 0.2), holes):
-            wbox(g, 'plank' if i % 3 else 'plank2', side, mid, (v0 + v1) / 2, 0.03, u1 - u0, v1 - v0, 0.07)
+            wbox(g, 'plank' if i % 3 else 'plank2', side, mid, (v0 + v1) / 2, nn, u1 - u0 - 0.006, v1 - v0, 0.07)
+        if i and abs(u0) < L / 2 - 0.15:
+            bh = [(o[2] - 0.12, o[3] + 0.12) for o in ops if o[0] - 0.16 < u0 < o[1] + 0.16]
+            for v0, v1 in subtract((Z2 + 0.02, Z2 + H2 + 0.1), bh):
+                wbox(g, 'wood2', side, u0, (v0 + v1) / 2, 0.085, 0.055, v1 - v0, 0.03)   # 쫄대
     rect_minus(g, 'plaster', side, (-L / 2 + T, L / 2 - T), (Z2, Z2 + H2 + 0.2), -T / 2 - 0.02, 0.04, ops)
     for o in ops:
         window(g, side, o[0], o[1], o[2], o[3])
-    wbox(g, 'beam', side, 0, Z3 - 0.1, 0.06, L + 0.3, 0.2, T + 0.1)       # 처마 띠보
+    wbox(g, 'beam', side, 0, Z3 - 0.1, 0.06, L + 0.3, 0.2, T + 0.1, bev=0.025)       # 처마 띠보
 
 # 베이크 전용 가림막(라이트맵, 2026-11-24): 8각 통나무·널빤지 틈으로 Cycles 빛이 새어 안쪽 벽에 줄무늬가 생기므로 벽 두께를 채우는 판을 두고,
 # 굽고 나면 내보내기 전에 지운다(glb 에 안 들어간다). 창·문 구멍은 그대로 둔다.
@@ -430,6 +482,17 @@ box(gC0, 'stone', (TRX0 - 0.06, (TRY0 + TRY1) / 2, (BZ - 0.1 + 0.5) / 2), (0.2, 
 box(gC0, 'stone', ((TRX0 + TRX1) / 2 - 0.06, TRY0 - 0.08, (BZ - 0.1 + 0.5) / 2), (TRX1 - TRX0 + 0.3, 0.2, 0.6 - BZ))
 box(g0, 'grass2', (0, -D / 2 - 0.9, -0.005), (1.2, 1.4, 0.02))           # 문 앞 흙길 자국
 box(g0, 'stone2', (0, 0, 0.0), (W + 0.12, D + 0.12, 0.06))                # 주춧돌 띠
+# 주춧돌(2026-12-15 새로 짓기): 통나무 아래 둘레에 다듬은 돌을 한 줄. 벽 바깥으로 조금 나와 집이 땅에 앉아 보인다. 문지방 자리는 비운다.
+_srng = random.Random(41)
+for side in 'SNEW':
+    L = wlen(side)
+    u = -L / 2 - 0.1
+    while u < L / 2 + 0.1:
+        lw = _srng.uniform(0.26, 0.46)
+        cu = min(u + lw / 2, L / 2 + 0.1 - lw / 2 + 0.05)
+        if not (side == 'S' and 0.2 < cu < 1.4):
+            rock(g0, 'stone' if _srng.random() < 0.5 else 'stone2', wpos(side, cu, 0.02, 0.06), wsize(side, lw - 0.02, 0.17, 0.24), seed=_srng.randrange(10**6), jit=0.12)
+        u += lw
 # 돌길: 문(x≈0.8) 앞에서 남쪽 터 끝까지, 납작한 돌을 엇갈려
 _rng = random.Random(3)
 for i in range(16):
@@ -487,17 +550,49 @@ for side, g, sgn in (('E', gE, 1), ('W', gW, -1)):
         for y0_, y1_ in ybands:
             slope_box(g, 'plank', sgn, cx, cz, -0.5, 0.5, y0_, y1_, 0.0, 0.1)
         slope_box(g, 'plank', sgn, cx, cz, -0.5, t_cut, YD0, YD1, 0.0, 0.1)                 # 도머 위쪽(용마루 쪽)은 지붕 그대로
-    rows = 10
+    # 새로 짓기(2026-12-15): 띠 지붕널 대신 나무 너와(shake)를 한 장씩. 줄마다 반 장 엇갈리고, 너비·길이·색이 조금씩 다르며
+    # 아래 끝이 들려(위 줄이 아래 줄을 덮는다) 지붕에 층이 진다. 처마 쪽(t=+0.5)부터 용마루 쪽으로.
+    rows = 13
+    srng = random.Random(51 if side == 'E' else 52)
+    def shake(t0, t1, y0, y1):
+        w_ = y1 - y0
+        if w_ < 0.05:
+            return
+        mk = ('wood2', 'beam', 'wood2', 'shingle2')[srng.randrange(4)]
+        base = 0.065 + srng.uniform(-0.004, 0.004)
+        d_ = Vector((sgn * math.cos(ang), 0, -math.sin(ang))) * slope_len
+        n_ = Vector((sgn * math.sin(ang), 0, math.cos(ang)))
+        P0 = Vector((cx, 0, cz))
+        def P(t, y, h):
+            return P0 + d_ * t + n_ * h + Vector((0, y, 0))
+        pts = []
+        for t, lift_ in ((t0, 0.0), (t1, 0.03)):          # 아래 끝이 0.03 들린다
+            for yy in (y0 + 0.008, y1 - 0.008):
+                for hh in (0.0, 0.032):
+                    pts.append(P(t, yy, base + lift_ + hh))
+        hexa(g, mk, pts)
     for k in range(rows):
-        t0, t1 = k / rows - 0.5, (k + 1) / rows - 0.5
-        mk = 'shingle' if k % 2 else 'shingle2'
+        t1 = 0.5 - k / rows + 0.012                     # 아래 끝(처마 쪽), 아래 줄 위로 살짝 겹친다
+        t0 = 0.5 - (k + 1.6) / rows                     # 위 끝은 다음 줄 밑으로 들어간다
+        t0 = max(t0, -0.5)
+        def row_span(y0, y1, k=k, t0=t0, t1=t1):
+            y = y0 - (0.14 if k % 2 else 0.0)
+            while y < y1:
+                w_ = srng.uniform(0.2, 0.34)
+                a, b = max(y, y0), min(y + w_, y1)
+                tt1 = t1 + srng.uniform(-0.008, 0.006)
+                if side == 'E' or tt1 <= t_cut or not (YD0 < (a + b) / 2 < YD1):
+                    shake(t0, tt1, a, b)
+                elif t0 < t_cut:
+                    shake(t0, t_cut, a, b)
+                y += w_
         if side == 'E' or t1 <= t_cut:
-            slope_box(g, mk, sgn, cx, cz, t0, t1, -D / 2 - 0.32, D / 2 + 0.32, 0.07, 0.05, pad=0.04)
+            row_span(-D / 2 - 0.32, D / 2 + 0.32)
         else:
             for y0_, y1_ in ybands:
-                slope_box(g, mk, sgn, cx, cz, t0, t1, y0_ - 0.02, y1_ + 0.02, 0.07, 0.05, pad=0.04)
+                row_span(y0_ - 0.02, y1_ + 0.02)
             if t0 < t_cut:
-                slope_box(g, mk, sgn, cx, cz, t0, t_cut, YD0, YD1, 0.07, 0.05, pad=0.04)
+                row_span(YD0, YD1)
     # 처마 밑 서까래 끝 (동쪽 처마는 바깥에서 보인다)
     if side == 'E':
         ex = cx + math.cos(ang) * slope_len * 0.5 - 0.25
@@ -518,7 +613,15 @@ for yp in (YD0 + 0.05, YD1 - 0.05):
 box(gDm, 'wood2', (XA - 0.08, (YD0 + YD1) / 2, HD - 0.15), (0.1, YD1 - YD0, 0.1))                 # 문미
 box(gDm, 'beam', (XA - 0.08, (YD0 + YD1) / 2, Z3 + 0.02), (0.14, YD1 - YD0, 0.04))                 # 문턱
 # 용마루
-box(gW, 'dark', (XR, 0, ZK + RIDGE + 0.05), (0.26, D + 0.7, 0.22))
+# 용마루: 두 장의 널이 ㅅ자로 맞물린 용마루 덮개(2026-12-15)
+for sgn_ in (-1, 1):
+    box(gW, 'beam', (XR + sgn_ * 0.09, 0, ZK + RIDGE + 0.1 - 0.05), (0.24, D + 0.72, 0.05), rot=(0, sgn_ * ang, 0), bev=0.012)
+# 처마 널(fascia): 지붕널 끝을 가리는 띠판. 동쪽은 벽 바깥 처마, 서쪽은 데크 쪽
+for sgn_, g_ in ((1, gE), (-1, gW)):
+    cx_ = XR + sgn_ * (AW / 4) + sgn_ * 0.12
+    ep = Vector((cx_, 0, ZK + RIDGE / 2 - 0.08)) + Vector((sgn_ * math.cos(ang), 0, -math.sin(ang))) * (0.5 * math.hypot(RIDGE, AW / 2) + 0.225)
+    for y0_, y1_ in ([(-D / 2 - 0.34, D / 2 + 0.34)] if sgn_ > 0 else [(-D / 2 - 0.34, YD0 - 0.02), (YD1 + 0.02, D / 2 + 0.34)]):   # 서쪽은 도머 입구를 비운다
+        box(g_, 'wood2', (ep.x + sgn_ * 0.02, (y0_ + y1_) / 2, ep.z + 0.02), (0.05, y1_ - y0_, 0.2), bev=0.01)
 
 # 박공벽 (정면 S · 뒷면 N): 세로 널을 삼각형으로 자른다
 for side, y in (('S', -D / 2 + 0.1), ('N', D / 2 - 0.1)):
@@ -554,7 +657,7 @@ for side, y in (('S', -D / 2 + 0.1), ('N', D / 2 - 0.1)):
     for sgn in (-1, 1):
         ex = XR + sgn * AW / 4
         box(g, 'wood2', (ex, y + (-0.1 if side == 'S' else 0.1), ZK + RIDGE / 2 + 0.02),
-            (math.hypot(RIDGE, AW / 2) + 0.4, 0.08, 0.16), rot=(0, sgn * ang, 0))
+            (math.hypot(RIDGE, AW / 2) + 0.4, 0.09, 0.2), rot=(0, sgn * ang, 0), bev=0.015)
 
 # 루프탑 난간 (S·W·N 가장자리)
 gT = group('f3_terrace', 3)
@@ -564,10 +667,10 @@ def rail(p0, p1, h=0.8):
     n = max(2, int(d.length / 0.45) + 1)
     for i in range(n):
         p = p0 + d * (i / (n - 1))
-        box(gT, 'wood2', (p.x, p.y, Z3 + h / 2), (0.08, 0.08, h))
+        box(gT, 'wood2', (p.x, p.y, Z3 + h / 2), (0.08, 0.08, h), bev=0.012)
     mid = (p0 + p1) / 2
     ax = 0 if abs(d.x) > abs(d.y) else math.pi / 2
-    box(gT, 'beam', (mid.x, mid.y, Z3 + h), (d.length + 0.1, 0.12, 0.08), rot=(0, 0, ax))
+    box(gT, 'beam', (mid.x, mid.y, Z3 + h), (d.length + 0.1, 0.12, 0.08), rot=(0, 0, ax), bev=0.015)
     box(gT, 'beam', (mid.x, mid.y, Z3 + h * 0.45), (d.length, 0.05, 0.05), rot=(0, 0, ax))
 e = 0.08
 rail((-W / 2 + e, -D / 2 + e), (XA, -D / 2 + e))
@@ -610,19 +713,38 @@ for i in range(9):
 # 굴뚝 (용마루 뒤쪽, 걷히지 않음)
 gC = group('f3_chimney', 3)
 cxh, cyh = XB - 0.9, D / 2 - 0.9
-box(gC, 'stone', (cxh, cyh, (Z3 + ZK + RIDGE + 1.0) / 2 + 0.3), (0.6, 0.6, ZK + RIDGE + 0.4 - Z3))
-for k in range(6):
-    box(gC, 'stone2', (cxh, cyh, Z3 + 0.6 + k * 0.42), (0.62, 0.62, 0.05))
-box(gC, 'stone2', (cxh, cyh, ZK + RIDGE + 0.75), (0.74, 0.74, 0.12))
+box(gC, 'stone2', (cxh, cyh, (Z3 + ZK + RIDGE + 1.0) / 2 + 0.3), (0.56, 0.56, ZK + RIDGE + 0.4 - Z3))   # 속(줄눈 색)
+# 새로 짓기(2026-12-15): 겉은 깬 돌을 한 켜씩 엇갈려 쌓는다 (콘셉트 그림의 돌 굴뚝)
+_crng = random.Random(61)
+zc, ztop = Z3, ZK + RIDGE + 0.69
+while zc < ztop - 0.05:
+    ch = min(_crng.uniform(0.16, 0.24), ztop - zc)
+    for fx, fy, along in ((0, -1, 'x'), (0, 1, 'x'), (-1, 0, 'y'), (1, 0, 'y')):
+        u = -0.32 - _crng.uniform(0, 0.12)
+        while u < 0.32:
+            sw = _crng.uniform(0.16, 0.3)
+            a, b = max(u, -0.32), min(u + sw, 0.32)
+            if b - a > 0.06:
+                cu = (a + b) / 2
+                pos = (cxh + (cu if along == 'x' else fx * 0.28), cyh + (cu if along == 'y' else fy * 0.28), zc + ch / 2)
+                sz = (b - a - 0.015, 0.1, ch - 0.015) if along == 'x' else (0.1, b - a - 0.015, ch - 0.015)
+                rock(gC, 'stone' if _crng.random() < 0.6 else 'stone2', pos, sz, seed=_crng.randrange(10**6), jit=0.1)
+            u += sw
+    zc += ch
+box(gC, 'stone2', (cxh, cyh, ZK + RIDGE + 0.75), (0.78, 0.78, 0.12), bev=0.025)
 box(gC, 'dark', (cxh, cyh, ZK + RIDGE + 0.8), (0.34, 0.34, 0.06))
 
 # 돔 천문대 (동쪽 경사면 위, 걷히지 않음 — 집의 상징)
 gD = group('f3_dome', 3)
 dx, dy = XR + 0.95, -0.1
 dz = roof_z(dx)
-cyl(gD, 'plank', (dx, dy, dz - 0.05), 0.72, 0.9, seg=16)
+cyl(gD, 'beam', (dx, dy, dz - 0.05), 0.69, 0.9, seg=16)
+# 새로 짓기(2026-12-15): 통(나무 쪽널 22장) + 쇠테 셋 — 콘셉트 그림의 나무 통 받침
+for i in range(22):
+    a = i * 2 * math.pi / 22
+    box(gD, 'plank' if i % 3 else 'plank2', (dx + 0.705 * math.cos(a), dy + 0.705 * math.sin(a), dz - 0.05), (0.05, 0.2, 0.9), rot=(0, 0, a), bev=0.01)
 for k in range(3):
-    cyl(gD, 'beam', (dx, dy, dz - 0.35 + k * 0.3), 0.735, 0.04, seg=16)
+    cyl(gD, 'dark', (dx, dy, dz - 0.38 + k * 0.32), 0.742, 0.045, seg=22)
 cyl(gD, 'paper', (dx, dy, dz + 0.42), 0.8, 0.08, seg=16)
 sphere(gD, 'cream', (dx, dy, dz + 0.45), 0.76, seg=16, half=True)
 for k in range(-2, 3):          # 돔 판 이음선
@@ -741,7 +863,10 @@ for (x, y, s) in [(-W / 2 - 0.45, -D / 2 - 0.35, 1.0), (-W / 2 - 0.2, -D / 2 - 0
 for row in range(3):
     for i in range(5 - row):
         y = -D / 2 + 0.4 + i * 0.27 + row * 0.135
-        cyl(gx, 'log' if (i + row) % 2 else 'log2', (W / 2 + 0.38, y, 0.13 + row * 0.23), 0.13, 0.6, axis='X', seg=8)
+        r_ = 0.12 + 0.012 * ((i * 7 + row * 3) % 3)
+        cyl(gx, 'log' if (i + row) % 2 else 'log2', (W / 2 + 0.38, y, 0.13 + row * 0.23), r_, 0.6, axis='X', seg=12)
+        for ex_ in (W / 2 + 0.38 - 0.302, W / 2 + 0.38 + 0.302):                                  # 장작 마구리(2026-12-15)
+            cyl(gx, 'logend', (ex_, y, 0.13 + row * 0.23), r_ * 0.92, 0.01, axis='X', seg=12)
 
 # ---- 동네 터 소품 (floor 0) ----
 # 말뚝 울타리: 터 가장자리 안쪽 0.6 m, 남쪽 길 자리는 비운다
@@ -793,7 +918,7 @@ box(gx, 'red', (2.1, -FY + 0.25, 1.0), (0.22, 0.4, 0.24))
 g2 = group('f2_props', 2)
 Zf2 = Z2
 # 칸막이 (뒤쪽 절반, 문 하나)
-box(g2, 'plaster', (0.3, 1.35, Zf2 + H2 / 2), (0.1, 2.3, H2))
+box(g2, 'plaster', (0.3, 1.27, Zf2 + H2 / 2), (0.1, 2.14, H2))     # 북쪽 끝은 벽 안쪽 회벽까지만(바깥 널 틈으로 비치지 않게)
 box(g2, 'beam', (0.3, 0.15, Zf2 + H2 / 2), (0.16, 0.16, H2))
 # 화실: 이젤 + 그림, 의자, 보조탁자, 기댄 캔버스, 왼쪽 벽 긴 두루마리(연표)
 ex, ey = -1.5, -0.4
