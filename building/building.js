@@ -12,7 +12,7 @@
 // 캐릭터는 아직 없다. TODO(character-sheet).
 import * as THREE from 'three';
 import { GLTFLoader } from '../assets/vendor/three/addons/loaders/GLTFLoader.js';
-import { createBlackHole, BH } from './blackhole.js?v=0.16.0';   // 지하실 한가운데의 블랙홀 (building.js 와 함께 ?v= 를 올린다)
+import { createBlackHole, BH } from './blackhole.js?v=0.22.0';   // 지하실 한가운데의 블랙홀 (building.js 와 함께 ?v= 를 올린다)
 
 const stage = document.getElementById('stage');
 const canvas = document.getElementById('scene');
@@ -54,14 +54,14 @@ const SUN_DIR = sun.position.clone().normalize();          // 셰이더가 같�
 // 해 그림자: 집 전체(반지름 약 7m)를 덮는 직교 카메라 하나. 걷어 낸 벽은 그림자도 안 드리운다.
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
-sun.shadow.camera.left = sun.shadow.camera.bottom = -16;   // 낮은 해는 그림자가 길다
-sun.shadow.camera.right = sun.shadow.camera.top = 16;
+sun.shadow.camera.left = sun.shadow.camera.bottom = -24;   // 낮은 해는 그림자가 길다
+sun.shadow.camera.right = sun.shadow.camera.top = 24;
 sun.shadow.camera.near = 2; sun.shadow.camera.far = 60;
 sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.04;
 scene.add(hemi, sun, sun.target);
 // 실내 등(1층 찻집·2층 갤러리). 그림자 없는 점광 둘 — 해 질 녘 실내가 하늘빛에 보랗게 뜨지 않고 따뜻하게
-const lamps = [new THREE.PointLight(0xffa860, 0, 7, 2), new THREE.PointLight(0xffa860, 0, 6, 2)];
-lamps[0].position.set(0.3, 2.2, 0.0); lamps[1].position.set(-0.4, 5.0, -0.8);
+const lamps = [new THREE.PointLight(0xffa860, 0, 10, 2), new THREE.PointLight(0xffa860, 0, 9, 2)];
+lamps[0].position.set(0.45, 3.3, 0.0); lamps[1].position.set(-0.6, 7.5, -1.2);   // 1층·2층 한가운데 천장 밑(건물 1.5배)
 for (const l of lamps) scene.add(l);
 // 지하실: 블랙홀(강착 원반)이 내는 주황빛. 지하에 있을 때만 켜고, 모닥불처럼 일렁인다
 const bhLight = new THREE.PointLight(0xff9a4e, 0, 9, 2);
@@ -581,7 +581,7 @@ function frame() {
     camera.updateMatrixWorld(true);
     updateNear();
     // 지하실의 블랙홀: 지하에 있고 공이 화면에 들어올 때만 그린다. 보이는 동안은 매 프레임(동작 줄이기와 무관 — 움직임이 내용이다)
-    const inCellar = player.y < -1.0 && player.x > -3.1 && Math.abs(player.z) < 2.3;   // 지하실 안(문턱 포함). 바깥 돌계단에서는 벽 뒤라 안 보인다
+    const inCellar = player.y < -1.0 && player.x > -3.1 * S && Math.abs(player.z) < 2.3 * S;   // 지하실 안(문턱 포함). 바깥 돌계단에서는 벽 뒤라 안 보인다
     bhSphere.visible = inCellar;
     bhOn = inCellar && frustum.setFromProjectionMatrix(projView.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)).intersectsObject(bhSphere);
     bhLight.visible = inCellar; sun.visible = !inCellar;                       // 지하는 해가 안 든다. 하늘빛도 줄여 블랙홀이 돋보이게
@@ -612,7 +612,7 @@ function frame() {
 // 키보드 WASD·방향키. 터치는 모바일 FPS 식: 왼쪽 반을 누른 자리에 조이스틱이 떠서 밀면 걷고, 오른쪽 반을 끌면 둘러본다(두 손가락 동시 가능).
 // 세로 폰(터치 기기 + portrait)은 무대를 16:10 으로 줄이고 그 아래 가상 게임패드(#pad: 왼쪽 고정 스틱, 오른쪽 터치패드)를 둔다(두호 2026-11-26). 무대 위 터치도 그대로 된다.
 // 마우스는 클릭하면 잠겨 움직이는 대로 둘러본다(Esc 로 풀림). 잠기지 않으면 끌어서 돌린다.
-// three 좌표: 모델의 남쪽(정문)이 +z, 위가 +y. 집 발자국 ±3 × ±2.5, 현관은 x 0.35~1.25 의 남쪽 벽.
+// three 좌표: 모델의 남쪽(정문)이 +z, 위가 +y. 집 발자국 ±3 × ±2.5, 현관은 x 0.35~1.25 의 남쪽 벽(모두 옛 크기 — 실제는 S 배).
 // 발높이·충돌 수치는 model/build_house.py 의 계단(ST12·ST23·HOLE12·HOLE23)·지하(BZ·TRX·TRY·CELLAR_DOOR)와 같아야 한다.
 const joyEl = document.getElementById('joy');              // 가상 조이스틱 (왼쪽 반을 누른 자리에 뜬다)
 const joyKnob = joyEl ? joyEl.firstElementChild : null;
@@ -620,39 +620,45 @@ const JOY_R = 44;                                           // 스틱이 움직�
 const joy = { f: 0, r: 0 }, joyOrigin = { x: 0, y: 0 };
 let joyId = null, lookId = null, locked = false;
 const hintEl = document.querySelector('.bar .hint');
-const START = new THREE.Vector3(0.8, 0, 6.6);     // 울타리 문 앞, 돌길 끝
+// 건물 배율(2026-12-15 두호 '건물 크기 1.5배'): 모델(build_house.py 의 S)이 벽·층·계단·마당을 S 배로 키우고 가구·나무는 크기 그대로 자리만 옮긴다.
+// 아래 수치는 옛 크기로 적고 S 를 곱한다. 가구 사각형은 가운데만 S 배(크기 그대로) — furn().
+const S = 1.5;
+const sc = (a) => a.map((v) => v * S);
+const furn = ([x0, x1, z0, z1]) => { const cx = (x0 + x1) / 2 * S, cz = (z0 + z1) / 2 * S, hx = (x1 - x0) / 2, hz = (z1 - z0) / 2; return [cx - hx, cx + hx, cz - hz, cz + hz]; };
+const START = new THREE.Vector3(0.8 * S, 0, 6.6 * S);     // 울타리 문 앞, 돌길 끝
 const player = START.clone();                     // y = 발 높이
 let wYaw = 0, wPitch = 0;                         // yaw 0 = 북쪽(집) 을 본다
-const EYE = 1.45, SPEED = 2.4, STEP = 0.62;       // 눈높이(m), 걸음(m/s), 한 번에 오르내릴 수 있는 높이(m) — 계단 한 단은 0.24
+const EYE = 1.45, SPEED = 3.0, STEP = 0.62;       // 눈높이(m), 걸음(m/s), 한 번에 오르내릴 수 있는 높이(m) — 계단 한 단은 0.24
 let eyeH = EYE;
 const keys = new Set();
-const TREES = [[-6.5, 4.5], [-7, -3.5], [6.8, -4.5], [7.2, 3.8], [-3.5, -6], [4, -6.3], [-8.3, 0.5], [8.4, -0.8], [-5.5, 6.5], [5.8, 6.4], [1.7, 5.1]];
+const TREES = [[-6.5, 4.5], [-7, -3.5], [6.8, -4.5], [7.2, 3.8], [-3.5, -6], [4, -6.3], [-8.3, 0.5], [8.4, -0.8], [-5.5, 6.5], [5.8, 6.4], [1.7, 5.1]].map(sc);   // 마지막은 가로등
 // 계단·구덩이 (three 좌표. z 는 모델 y 의 부호 반대)
-const SX0 = -2.85, SX1 = -1.95;                                 // 안 계단 폭(판정용). 동쪽 끝은 위층 바닥 구멍(HOLE12·HOLE23)의 끝과 같아야 계단에서 위층으로 건너갈 틈이 없다
-const R12 = { z0: 0.6, z1: -2.28, y0: 0.08, y1: 2.9 };          // 1층→2층: z0(아래) 에서 z1(위) 로
-const R23 = { z0: 0.6, z1: -2.1, y0: 2.9, y1: 5.6 };            // 2층→루프탑
-const HOLE12 = [-2.9, -1.95, -2.28, -0.25], HOLE23 = [-2.9, -1.95, -2.1, -0.3];   // [x0,x1,z0,z1] 위층 바닥 구멍
-const TRX0 = -3.87, TRX1 = -3.06;                               // 바깥 돌계단 구덩이 x
-const RC = { z0: -2.5, z1: 1.5, y0: 0, y1: -4.2 };              // 북(땅) 에서 남으로 내려간다 (18단, 4.2 m)
-const BZ = -4.2, CDOOR = [1.5, 2.3];                            // 지하실 바닥(2026-11-25 두호: 천장을 높여 4.2 m), 서쪽 벽 문(z)
+const SX0 = -2.85 * S, SX1 = -1.95 * S;                                 // 안 계단 폭(판정용). 동쪽 끝은 위층 바닥 구멍(HOLE12·HOLE23)의 끝과 같아야 계단에서 위층으로 건너갈 틈이 없다
+const R12 = { z0: 0.6 * S, z1: -2.28 * S, y0: 0.08 * S, y1: 2.9 * S };          // 1층→2층: z0(아래) 에서 z1(위) 로
+const R23 = { z0: 0.6 * S, z1: -2.1 * S, y0: 2.9 * S, y1: 5.6 * S };            // 2층→루프탑
+const HOLE12 = sc([-2.9, -1.95, -2.28, -0.25]), HOLE23 = sc([-2.9, -1.95, -2.1, -0.3]);   // [x0,x1,z0,z1] 위층 바닥 구멍
+const TRX0 = -3.87 * S, TRX1 = -3.06 * S;                               // 바깥 돌계단 구덩이 x
+const RC = { z0: -2.5 * S, z1: 1.5 * S, y0: 0, y1: -4.2 * S };              // 북(땅) 에서 남으로 내려간다 (18단, 4.2 m)
+const BZ = -4.2 * S, CDOOR = sc([1.5, 2.3]);                            // 지하실 바닥(2026-11-25 두호: 천장을 높여 4.2 m), 서쪽 벽 문(z)
+const F1 = 0.08 * S, F2 = 2.9 * S, F3 = 5.6 * S;                // 1층·2층·데크 바닥 높이
 const inRect = (x, z, r) => x > r[0] && x < r[1] && z > r[2] && z < r[3];
 const rampY = (r, z) => r.y0 + (r.y1 - r.y0) * (z - r.z0) / (r.z1 - r.z0);
 const onRamp = (r, x0, x1, x, z) => x > x0 && x < x1 && z > Math.min(r.z0, r.z1) - 0.02 && z < Math.max(r.z0, r.z1) + 0.02;
 // (x,z) 에 설 수 있는 바닥 높이들 중 지금 발높이와 가장 가까운 것. 없으면 NaN
 function surfaceAt(x, z, y) {
   const c = [];
-  const inHouse = Math.abs(x) < 2.87 && Math.abs(z) < 2.37;
-  const inLot = Math.abs(x) <= 8.2 && Math.abs(z) <= 6.7;
-  const inFoot = Math.abs(x) < 3.06 && Math.abs(z) < 2.56;
-  const inTrench = x > TRX0 && x < TRX1 && z > -2.5 && z < 2.6;
+  const inHouse = Math.abs(x) < 2.87 * S && Math.abs(z) < 2.37 * S;
+  const inLot = Math.abs(x) <= 8.2 * S && Math.abs(z) <= 6.7 * S;
+  const inFoot = Math.abs(x) < 3.06 * S && Math.abs(z) < 2.56 * S;
+  const inTrench = x > TRX0 && x < TRX1 && z > -2.5 * S && z < 2.6 * S;
   if (inLot && !inFoot && !inTrench) c.push(0);                                      // 마당
   const on12 = onRamp(R12, SX0, SX1, x, z), on23 = onRamp(R23, SX0, SX1, x, z);
   // 계단 띠 위에서는 그 아래층 바닥을 후보에서 뺀다 — 안 빼면 발높이에 가장 가까운 바닥(1층)이 늘 뽑혀 계단을 밟지 못하고 그 밑을 지나간다(두호 2026-11-26 '계단이 그냥 통과돼')
-  if (inHouse) { if (!on12) c.push(0.08); if (!inRect(x, z, HOLE12) && !on23) c.push(2.9); }   // 1층 · 2층
-  if (x > 0.3 && x < 1.3 && z >= 2.37 && z < 2.62) c.push(0.08);                      // 현관 문턱(벽 두께 구간). 이게 없으면 문이 열려도 문턱에서 막힌다 (두호 2026-11-23 보고)
-  if (inHouse && !inRect(x, z, HOLE23)) c.push(5.6);                                   // 루프탑 데크 + 다락 바닥 (어디가 설 수 있는 곳인지는 blocked 가 가른다)
-  if (Math.abs(x) < 2.7 && Math.abs(z) < 2.2) c.push(BZ);                              // 지하실
-  if (x > -3.06 && x < -2.7 && z > CDOOR[0] && z < CDOOR[1]) c.push(BZ);               // 지하실 문턱
+  if (inHouse) { if (!on12) c.push(F1); if (!inRect(x, z, HOLE12) && !on23) c.push(F2); }   // 1층 · 2층
+  if (x > 0.3 * S && x < 1.3 * S && z >= 2.37 * S && z < 2.62 * S) c.push(F1);                      // 현관 문턱(벽 두께 구간). 이게 없으면 문이 열려도 문턱에서 막힌다 (두호 2026-11-23 보고)
+  if (inHouse && !inRect(x, z, HOLE23)) c.push(F3);                                   // 루프탑 데크 + 다락 바닥 (어디가 설 수 있는 곳인지는 blocked 가 가른다)
+  if (Math.abs(x) < 2.7 * S && Math.abs(z) < 2.2 * S) c.push(BZ);                              // 지하실
+  if (x > -3.06 * S && x < -2.7 * S && z > CDOOR[0] && z < CDOOR[1]) c.push(BZ);               // 지하실 문턱
   if (on12) c.push(rampY(R12, z));
   if (on23) c.push(rampY(R23, z));
   if (inTrench) c.push(z < RC.z1 ? rampY(RC, Math.max(z, RC.z0)) : BZ);                 // 돌계단, 그 아래 바닥
@@ -661,45 +667,51 @@ function surfaceAt(x, z, y) {
   return best;
 }
 // 벽·가구. 층은 발높이로 가른다
-const LEVEL = (y) => (y < -1.0 ? 'B' : y < 1.5 ? 1 : y < 4.3 ? 2 : 3);
-const OBST = {      // [x0,x1,z0,z1] 가구 (모델 좌표에서 z 부호를 바꾼 것)
-  1: [[0.9, 2.6, -1.35, -0.75], [2.05, 2.65, -0.8, 0.4], [2.1, 2.7, 1.55, 2.05], [-0.05, 0.25, 3.35, 3.65], [1.35, 1.65, 3.35, 3.65]],   // 카운터 ㄱ자, 난로, 현관 포치 기둥 둘(모델 PX0·PX1·PY)
-  2: [[0.8, 2.7, -2.2, -1.4], [0.85, 1.95, 0.8, 1.4], [-1.9, -1.1, 0.0, 0.8], [2.15, 2.65, -0.05, 0.45], [-1.95, -1.8, -1.6, -0.25]],   // 작업대, 책상, 이젤, 상자, 계단 구멍 난간
-  3: [[-2.45, -1.95, 0.85, 1.35], [-1.45, -0.95, 1.15, 1.65], [-1.95, -1.45, 0.95, 1.45], [-2.85, -2.35, 1.65, 2.15], [-1.95, -1.8, -1.6, -0.3], [-2.9, -1.85, -0.35, -0.2],
-      [0.6, 1.0, 0.7, 1.1], [1.75, 2.75, 1.2, 2.2], [1.8, 2.3, -0.15, 0.35], [0.45, 0.95, -2.05, -1.55]],   // 데크 의자 둘·탁자·화분, 계단 머리 난간 / 다락: 장난감 로켓, 텐트, 삼각대, 지구본 탁자
-  B: [[1.7, 2.3, 1.2, 1.8], [-0.95, 0.95, 1.7, 2.2], [-0.95, 0.95, -2.2, -1.7]],      // 상자, 남·북 벽의 긴 의자 둘
+const LEVEL = (y) => (y < -1.0 ? 'B' : y < 1.5 * S ? 1 : y < 4.3 * S ? 2 : 3);
+// 가구 사각형 [x0,x1,z0,z1] (three 좌표 = 모델 x, -모델 y). 옛 크기로 적고, 모델에서 그 가구를 감싼 item(원점) 의 원점(ox, oz)만큼 (S-1) 배 옮긴다
+const at = (r, ox, oz) => [r[0] + ox * (S - 1), r[1] + ox * (S - 1), r[2] + oz * (S - 1), r[3] + oz * (S - 1)];
+const COR_NE = [2.74, -2.24], COR_SE = [2.74, 2.24];          // 1층 안쪽 모서리(카운터·난로가 붙은 자리)
+const OBST = {
+  1: [at([0.9, 2.6, -1.35, -0.75], ...COR_NE), at([2.05, 2.65, -0.8, 0.4], ...COR_NE), at([2.1, 2.7, 1.55, 2.05], ...COR_SE),   // 카운터 ㄱ자, 난로
+      sc([-0.05, 0.25, 3.35, 3.65]), sc([1.35, 1.65, 3.35, 3.65])],                                                                // 현관 포치 기둥 둘(모델 PX0·PX1·PY, 통째로 S 배)
+  2: [at([0.8, 2.7, -2.2, -1.4], 1.75, -2.24), at([0.85, 1.95, 0.8, 1.4], 1.4, 1.1), at([-1.9, -1.1, 0.0, 0.8], -1.5, 0.4), at([2.15, 2.65, -0.05, 0.45], 2.4, 0.2),   // 작업대, 책상, 이젤, 상자
+      sc([-1.95, -1.8, -1.6, -0.25])],                                                                                         // 계단 구멍 난간
+  3: [at([-2.45, -1.95, -1.35, -0.85], -2.2, -1.1), at([-1.45, -0.95, -1.65, -1.15], -1.2, -1.4), at([-1.95, -1.45, 0.95, 1.45], -1.7, 1.2), at([-2.85, -2.35, 1.65, 2.15], -2.6, 1.9),   // 데크 의자 둘·탁자·화분
+      sc([-1.95, -1.8, -1.6, -0.3]), sc([-2.9, -1.85, -0.35, -0.2]),                                                          // 계단 머리 난간
+      at([0.6, 1.0, 0.7, 1.1], 0.8, 0.9), at([1.75, 2.75, 1.2, 2.2], 2.25, 1.7), at([1.8, 2.3, -0.15, 0.35], 2.05, 0.1), at([0.45, 0.95, -2.05, -1.55], 0.7, -1.8)],   // 다락: 로켓, 텐트, 삼각대, 지구본 탁자
+  B: [at([1.7, 2.3, 1.2, 1.8], 2.0, 1.5), at([-0.95, 0.95, 1.7, 2.2], 0, 2.2), at([-0.95, 0.95, -2.2, -1.7], 0, -2.2)],      // 상자, 남·북 벽의 긴 의자 둘
 };
-const TABLES = [[-1.5, 1.3], [-0.6, 0.2], [-1.0, -1.2]];     // 1층 둥근 탁자
+const TABLES = [[-1.5, 1.3], [-0.6, 0.2], [-1.0, -1.2]].map(sc);     // 1층 둥근 탁자
 function blocked(x, z, y) {
   const lv = LEVEL(y);
-  const inside = Math.abs(x) < 2.7 && Math.abs(z) < 2.2;
+  const inside = Math.abs(x) < 2.7 * S && Math.abs(z) < 2.2 * S;
   for (const r of OBST[lv]) if (inRect(x, z, r)) return true;
   if (lv === 'B') {
     if (Math.hypot(x, z) < 0.7) return true;                                                    // 블랙홀 한가운데(반지름 0.7 m)로는 못 들어간다 — 거기가 지평선을 바로 위에서 내려다보는 가장 가까운 자리
     if (inside) return false;
-    if (x > TRX0 && x < TRX1 && z > -2.5 && z < 2.6) return false;                        // 구덩이
-    if (x >= -3.06 && x <= -2.7 && z > CDOOR[0] && z < CDOOR[1]) return false;              // 문
+    if (x > TRX0 && x < TRX1 && z > -2.5 * S && z < 2.6 * S) return false;                        // 구덩이
+    if (x >= -3.06 * S && x <= -2.7 * S && z > CDOOR[0] && z < CDOOR[1]) return false;              // 문
     return true;
   }
   if (lv === 3) {
     // 데크(서쪽) / 도머 통로(모델 YD0..YD1·XA..XD 를 z 부호만 바꾼 것) / 다락 가운데(지붕이 머리 위 1.5 m 넘는 x 구간: |x-1.2| < 0.98)
-    const deck = x > -2.85 && x < -0.65 && Math.abs(z) < 2.3;
-    const dormer = x >= -0.75 && x < 0.22 && z > 0.05 && z < 0.95;
-    const attic = x >= 0.22 && x < 2.18 && Math.abs(z) < 2.2;
+    const deck = x > -2.85 * S && x < -0.65 * S && Math.abs(z) < 2.3 * S;
+    const dormer = x >= -0.75 * S && x < 0.22 * S && z > 0.05 * S && z < 0.95 * S;
+    const attic = x >= 0.22 * S && x < 2.18 * S && Math.abs(z) < 2.2 * S;
     return !(deck || dormer || attic);
   }
   if (lv === 2) {
     if (!inside) return true;
-    if (x > 0.2 && x < 0.4 && z < -0.2) return true;                                          // 칸막이
+    if (x > 0.2 * S && x < 0.4 * S && z < -0.2 * S) return true;                                          // 칸막이
     return false;
   }
   // 마당 · 1층
-  if (Math.abs(x) > 8.2 || Math.abs(z) > 6.7) return true;                                    // 울타리
-  const wall = !inside && Math.abs(x) < 3.05 && Math.abs(z) < 2.55;
-  const door = x > 0.3 && x < 1.3 && z > 1.8;
+  if (Math.abs(x) > 8.2 * S || Math.abs(z) > 6.7 * S) return true;                                    // 울타리
+  const wall = !inside && Math.abs(x) < 3.05 * S && Math.abs(z) < 2.55 * S;
+  const door = x > 0.3 * S && x < 1.3 * S && z > 1.8 * S;
   if (wall && !door) return true;
-  if (x < TRX0 - 0.0 && x > TRX0 - 0.25 && z > -1.9 && z < 2.1) return true;                 // 구덩이 서쪽 옹벽
-  if (z > 1.95 && z < 2.15 && x > TRX0 - 0.25 && x < TRX1) return true;                      // 구덩이 남쪽 옹벽
+  if (x < TRX0 && x > TRX0 - 0.25 * S && z > -1.9 * S && z < 2.1 * S) return true;                 // 구덩이 서쪽 옹벽
+  if (z > 1.95 * S && z < 2.15 * S && x > TRX0 - 0.25 * S && x < TRX1) return true;                      // 구덩이 남쪽 옹벽
   if (inside) for (const [tx, tz] of TABLES) if (Math.hypot(x - tx, z - tz) < 0.42) return true;
   for (const [tx, tz] of TREES) if (Math.hypot(x - tx, z - tz) < 0.45) return true;
   return false;
@@ -711,7 +723,7 @@ function canStand(x, z) {
 }
 function walkStep(dt) {
   if (door) {                                                                  // 현관 앞 1.8 m 안이면 문이 안쪽으로 열린다
-    const want = Math.hypot(player.x - door.position.x, player.z - door.position.z) < 1.8 && player.y > -1 ? -1.7 : 0;
+    const want = Math.hypot(player.x - door.position.x, player.z - door.position.z) < 2.4 && player.y > -1 ? -1.7 : 0;
     const ry = door.rotation.y + (want - door.rotation.y) * Math.min(1, dt * 6);
     if (Math.abs(ry - door.rotation.y) > 0.0005) { door.rotation.y = ry; dirty = true; }
   }
@@ -731,7 +743,7 @@ function walkStep(dt) {
 }
 // 가까운 방: 2.2 m 안(천문대는 데크에서 보이니 4.5 m)에 들어오면 이름표가 뜨고, 탭·클릭·E 로 연다
 let nearRoom = null;
-const REACH = { dome: 4.5 };
+const REACH = { dome: 6.5 };
 function updateNear() {
   let best = null, bd = Infinity;
   for (const r of ROOMS) {
@@ -740,7 +752,7 @@ function updateNear() {
     const dy = wp.y - (player.y + eyeH);
     if (r.id !== 'dome' && Math.abs(dy) > 1.6) continue;                          // 다른 층(지하실에서 찻집 등)은 가깝게 재지 않는다
     const d = Math.hypot(wp.x - player.x, dy * 0.6, wp.z - player.z);
-    if (d < (REACH[r.id] || 2.2) && d < bd) { bd = d; best = r; }
+    if (d < (REACH[r.id] || 2.8) && d < bd) { bd = d; best = r; }
   }
   if (best !== nearRoom) { nearRoom = best; dirty = true; }
 }

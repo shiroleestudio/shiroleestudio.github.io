@@ -14,15 +14,17 @@ const srv = http.createServer((q, r) => {
   const f = path.join(dir, p); if (!fs.existsSync(f)) { r.writeHead(404); return r.end(); }
   r.writeHead(200, { 'content-type': types[path.extname(f).slice(1)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(r);
 });
+// 건물 배율(2026-12-15, building.js·build_house.py 의 S 와 같다). 아래 자리는 옛 크기로 적고 S 를 곱한다
+const S = 1.5;
 // 서 있을 수 있어야 하는 자리 [이름, x, y(발), z, yaw]
 const SPOTS = [
   ['마당', 0.8, 0, 6.6, 0], ['현관 앞', 0.8, 0, 3.0, 0], ['찻집', 0.0, 0.08, 0.5, 0.6],
   ['계단 중간', -2.4, 1.5, -0.85, 0], ['2층', -1.0, 2.9, -1.5, 2.2], ['루프탑', -1.5, 5.6, 0.5, 2.6],
   ['돌계단', -3.45, -2.3, -0.3, 0], ['지하실', 1.8, -4.2, 0.3, -2.0], ['블랙홀멍', 2.2, -4.2, -1.0, 1.99],
   ['도머 입구', -0.5, 5.6, 0.5, -1.57], ['다락', 1.2, 5.6, 0.3, 0.8], ['현관 포치', 0.8, 0, 4.2, 0],
-];
+].map(([n, x, y, z, yaw]) => [n, x * S, y * S, z * S, yaw]);
 // 막혀야 하는 자리 [이름, x, y, z]
-const WALLS = [['1층 벽', 2.95, 0.08, 0.0], ['지하 벽', 2.9, -4.2, 0.0], ['지하 긴 의자', 0.0, -4.2, 1.95], ['블랙홀', 0.0, -4.2, 0.0], ['2층 칸막이', 0.3, 2.9, -1.0], ['데크 밖', -0.3, 5.6, 0.0], ['2층 구멍', -2.4, 2.9, -1.0], ['울타리', 8.5, 0, 0], ['다락 낮은 쪽', 2.5, 5.6, 0.0], ['도머 옆벽', -0.3, 5.6, 1.3], ['포치 기둥', 0.1, 0, 3.5]];
+const WALLS = [['1층 벽', 2.95, 0.08, 0.0], ['지하 벽', 2.9, -4.2, 0.0], ['지하 긴 의자', 0.0, -4.2, 1.95], ['블랙홀', 0.0, -4.2, 0.0], ['2층 칸막이', 0.3, 2.9, -1.0], ['데크 밖', -0.3, 5.6, 0.0], ['2층 구멍', -2.4, 2.9, -1.0], ['울타리', 8.5, 0, 0], ['다락 낮은 쪽', 2.5, 5.6, 0.0], ['도머 옆벽', -0.3, 5.6, 1.3], ['포치 기둥', 0.1, 0, 3.5]].map(([n, x, y, z]) => [n, x * S, y * S, n === '지하 긴 의자' ? 3.05 : z * S]);   // 긴 의자는 크기 그대로 벽에 붙어 있다
 // 캡처: locator.screenshot 은 요소가 '안정'될 때까지 기다리는데 무거운 화면에서는 시간이 넘친다 → 무대 영역을 잘라 바로 찍는다
 const shot = async (page, file) => { const r = await page.evaluate(() => { const b = document.getElementById('stage').getBoundingClientRect(); return { x: b.x, y: b.y, width: b.width, height: b.height }; }); return page.screenshot({ path: file, clip: r, animations: 'disabled', timeout: 60000 }); };
 const SIZES = [['pc-wide', 1536, 700], ['pc-tall', 1280, 900], ['phone', 390, 844], ['phone-land', 844, 390]];
@@ -61,8 +63,8 @@ srv.listen(0, async () => {
         await shot(page, path.join(outDir, `spot-${SPOTS.indexOf(SPOTS.find((s) => s[0] === label)) + 1}-${label}.png`));
         if (label === '계단 중간') {
           // 걸어서 올라가기: 1층 계단 아래에서 0.1 m 씩 옮기며(북 → 꼭대기에서 동쪽 2층 → 남 → 위 계단 → 북 → 동쪽 데크) 발높이가 2층(2.9)·루프탑(5.6)에 닿는지 (두호 2026-11-26 '계단이 그냥 통과돼')
-          const top = await page.evaluate(() => { const H = window.__house; const PATH = [[-2.4, 1.0], [-2.4, -2.1], [-1.0, -2.1], [-1.0, 1.0], [-2.4, 1.0], [-2.4, -2.0], [-1.7, -2.0]]; let [x, z] = PATH[0]; let y = 0.08; H.teleport(x, y, z); const ys = []; for (let k = 1; k < PATH.length; k++) { const [tx, tz] = PATH[k]; const n = Math.ceil(Math.hypot(tx - x, tz - z) / 0.1); for (let i = 1; i <= n; i++) { const nx = x + (tx - x) * i / n, nz = z + (tz - z) * i / n; if (!H.canStand(nx, nz)) return { stop: [nx.toFixed(2), nz.toFixed(2)], y: y.toFixed(2), ys }; y = H.surfaceAt(nx, nz, y); H.teleport(nx, y, nz); } x = tx; z = tz; ys.push(+y.toFixed(2)); } return { ys }; });
-          if (top.stop || Math.abs(top.ys[2] - 2.9) > 0.05 || Math.abs(top.ys[6] - 5.6) > 0.05) bad(`걸어서 계단을 못 오름 ${JSON.stringify(top)}`);
+          const top = await page.evaluate(() => { const H = window.__house; const S = 1.5; const PATH = [[-2.4, 1.0], [-2.4, -2.1], [-1.0, -2.1], [-1.0, 1.0], [-2.4, 1.0], [-2.4, -2.0], [-1.7, -2.0]].map(([a, b]) => [a * S, b * S]); let [x, z] = PATH[0]; let y = 0.08 * S; H.teleport(x, y, z); const ys = []; for (let k = 1; k < PATH.length; k++) { const [tx, tz] = PATH[k]; const n = Math.ceil(Math.hypot(tx - x, tz - z) / 0.1); for (let i = 1; i <= n; i++) { const nx = x + (tx - x) * i / n, nz = z + (tz - z) * i / n; if (!H.canStand(nx, nz)) return { stop: [nx.toFixed(2), nz.toFixed(2)], y: y.toFixed(2), ys }; y = H.surfaceAt(nx, nz, y); H.teleport(nx, y, nz); } x = tx; z = tz; ys.push(+y.toFixed(2)); } return { ys }; });
+          if (top.stop || Math.abs(top.ys[2] - 2.9 * S) > 0.05 || Math.abs(top.ys[6] - 5.6 * S) > 0.05) bad(`걸어서 계단을 못 오름 ${JSON.stringify(top)}`);
           await page.evaluate(([x, y, z, yaw]) => { window.__house.teleport(x, y, z, yaw); window.__house.look(yaw, 0.02); }, [x, y, z, yaw]);
         }
         // 블랙홀은 창을 볼 때만 그려야 한다 (지하실 자리는 남쪽 벽을 보고, 블랙홀멍 자리는 북쪽 창을 본다)
@@ -71,7 +73,7 @@ srv.listen(0, async () => {
         if (label !== '블랙홀멍' && label !== '지하실' && bhOn) bad(`${label} 에서 블랙홀이 그려짐`);
       }
       // 블랙홀은 늘 움직인다: 두 시점의 캡처가 달라야 한다
-      await page.evaluate(() => { window.__house.teleport(1.2, -2.6, 1.6, 0.5); window.__house.look(0.5, -0.15); });
+      await page.evaluate(() => { window.__house.teleport(1.8, -6.3, 2.4, 0.5); window.__house.look(0.5, -0.15); });
       await page.waitForTimeout(400);
       const f1 = await shot(page, path.join(outDir, 'blackhole-1.png')); await page.waitForTimeout(700);
       const f2 = await shot(page, path.join(outDir, 'blackhole-2.png'));
@@ -88,7 +90,7 @@ srv.listen(0, async () => {
       }), f2.toString('base64'));
       if (bright.hi < 50 || bright.lo < 50) bad(`블랙홀이 안 보임 (밝은 화소 ${bright.hi}, 어두운 화소 ${bright.lo})`);
       // 멍: 조작이 없으면 배경이 사라진다 (검사에서는 0.3초 뒤부터 1초에 걸쳐)
-      await page.evaluate(() => { window.__house.idle(0.3, 1.0); window.__house.teleport(1.2, -2.6, 1.6, 0.5); });
+      await page.evaluate(() => { window.__house.idle(0.3, 1.0); window.__house.teleport(1.8, -6.3, 2.4, 0.5); });
       const fd = await page.waitForFunction(() => window.__house.fade >= 0.99, null, { timeout: 15000 }).then(() => 1).catch(() => page.evaluate(() => window.__house.fade));   // 헤드리스는 한 장에 1~2초 걸리니 시간이 아니라 값으로 기다린다
       if (fd < 0.99) bad(`멍 때려도 배경이 안 사라짐 (fade ${fd})`);
       await shot(page, path.join(outDir, 'blackhole-idle.png'));
@@ -101,11 +103,11 @@ srv.listen(0, async () => {
         if (ok) bad(`${label} 을 뚫고 지나감`);
       }
       // 실제로 걷기: 마당에서 앞으로 3초 → 현관을 지나 찻집 안
-      await page.evaluate(() => { window.__house.teleport(0.8, 0, 6.6, 0); window.__house.look(0, 0.02); });
+      await page.evaluate(() => { window.__house.teleport(1.2, 0, 9.9, 0); window.__house.look(0, 0.02); });
       await page.keyboard.down('KeyW'); await page.waitForTimeout(1500); await page.keyboard.up('KeyW');
       const pz = await page.evaluate(() => window.__house.player.z);
-      if (pz > 6.5) bad(`앞으로 걸어도 움직이지 않음 (z ${pz.toFixed(2)})`);       // 헤드리스는 느려서 거리는 재지 않는다
-      const doorOk = await page.evaluate(() => { const H = window.__house; H.teleport(0.8, 0.0, 2.8); return [2.6, 2.45, 2.3, 2.0].every((z) => H.canStand(0.8, z)); });   // 문턱(벽 두께 구간 2.37~2.56)도 지나야 한다
+      if (pz > 9.8) bad(`앞으로 걸어도 움직이지 않음 (z ${pz.toFixed(2)})`);       // 헤드리스는 느려서 거리는 재지 않는다
+      const doorOk = await page.evaluate(() => { const H = window.__house; H.teleport(1.2, 0.0, 4.2); return [3.9, 3.68, 3.45, 3.0].every((z) => H.canStand(1.2, z)); });   // 문턱(벽 두께 구간 3.56~3.84)도 지나야 한다
       if (!doorOk) bad('현관 문턱을 지날 수 없음');
     }
     if (logs.length) { for (const l of logs) bad(l); }

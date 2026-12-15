@@ -18,7 +18,7 @@ srv.listen(0, async () => {
   const page = await ctx.newPage();
   await page.goto(`http://localhost:${port}/`);
   await page.waitForFunction(() => !document.querySelector('.loading') && window.__house, null, { timeout: 90000 });
-  await page.evaluate(() => { window.__house.teleport(-2.4, 0, 6.8, -0.4); window.__house.look(-0.4, 0.12); });   // 길 왼쪽(가로등·우편함 반대편)에서 집을 비스듬히 올려다본다
+  await page.evaluate(() => { window.__house.teleport(-3.6, 0, 10.2, -0.4); window.__house.look(-0.4, 0.14); });   // (건물 1.5배 자리) 길 왼쪽(가로등·우편함 반대편)에서 집을 비스듬히 올려다본다
   await page.waitForTimeout(2500);
   await page.locator('#stage').screenshot({ path: path.join(outDir, 'stage.png') });
   await browser.close(); srv.close();
