@@ -32,6 +32,7 @@ COL = {
     'door': '#2f3640', 'rug': '#b89a7a', 'red': '#a85a48', 'cream': '#ece4d2',
     'blanket': '#8d98a0', 'jar': '#cfc8b4', 'coffee': '#5b4130',
     'glow': '#f0d394', 'glowbulb': '#f6e2b0',
+    'logend': '#b38c62',   # 통나무 마구리(나이테 쪽, 2026-12-15 새로 짓기)
 }
 
 def srgb_to_lin(c):
@@ -60,7 +61,27 @@ def group(name, floor, cut=None):
         GROUPS[name] = {'objs': [], 'props': {'floor': floor, **({'cut': cut} if cut else {})}}
     return name
 
+# 건물 배율(2026-12-15 두호 '전반적으로 건물 크기가 1.5배'): 아래 치수는 옛 크기(1층 폭 6 m)로 적혀 있고, 만들어진 조각마다
+# 원점 기준으로 S 배 키운다 — 벽·층 높이·계단·지하실·마당·울타리 자리가 모두 1.5 배. 다만 가구·소품·나무처럼 사람 크기여야 하는 것은
+# `with item(원점):` 안에서 만들어 크기는 그대로 두고 자리만 옮긴다(원점이 원점×S 로 간다). building.js 의 충돌·발높이 수치도 S 배.
+S = 1.5
+_ITEM = []
+class item:
+    def __init__(self, origin):
+        self.o = Vector(origin)
+    def __enter__(self):
+        _ITEM.append(self.o)
+    def __exit__(self, *a):
+        _ITEM.pop()
+
+def _place(bm):
+    if _ITEM:
+        bm.transform(Matrix.Translation(_ITEM[0] * (S - 1)))     # 바깥쪽 item 하나만 (의자 안의 의자 같은 겹침은 무시)
+    else:
+        bm.transform(Matrix.Diagonal((S, S, S, 1)))
+
 def _obj_from_bm(bm, name, matkey, grp, smooth=False):
+    _place(bm)
     me = bpy.data.meshes.new(name)
     bm.to_mesh(me)
     bm.free()
@@ -73,12 +94,42 @@ def _obj_from_bm(bm, name, matkey, grp, smooth=False):
     GROUPS[grp]['objs'].append(ob)
     return ob
 
-def box(grp, matkey, center, size, rot=(0, 0, 0)):
+def box(grp, matkey, center, size, rot=(0, 0, 0), bev=0.0):
+    """bev > 0 이면 모서리를 그만큼(m) 깎는다(한 단 모따기). 각진 상자 모서리에 빛이 걸려 손으로 다듬은 나무처럼 보인다(2026-12-15 새로 짓기)."""
     bm = bmesh.new()
     bmesh.ops.create_cube(bm, size=1.0)
-    M = Matrix.Translation(Vector(center)) @ _rot(rot) @ Matrix.Diagonal((*size, 1))
-    bm.transform(M)
+    bm.transform(Matrix.Diagonal((*size, 1)))
+    if bev > 0:
+        b = min(bev, min(size) * 0.3)
+        bmesh.ops.bevel(bm, geom=list(bm.edges) + list(bm.verts), offset=b, offset_type='OFFSET', segments=1, profile=0.5, affect='EDGES', clamp_overlap=True)
+    bm.transform(Matrix.Translation(Vector(center)) @ _rot(rot))
     return _obj_from_bm(bm, 'box', matkey, grp)
+
+def hexa(grp, matkey, p):
+    """꼭짓점 8개(순서: a0 b0 a1 b1 c0 d0 c1 d1 — 첫째 축 2 × 둘째 축 2 × 셋째 축 2)로 된 육면체. 기울어진 너와처럼 상자가 아닌 판."""
+    bm = bmesh.new()
+    v = [bm.verts.new(tuple(q)) for q in p]
+    idx = lambda i, j, k: i * 4 + j * 2 + k
+    for f in (((0, 0, 0), (0, 1, 0), (0, 1, 1), (0, 0, 1)), ((1, 0, 0), (1, 0, 1), (1, 1, 1), (1, 1, 0)),
+              ((0, 0, 0), (0, 0, 1), (1, 0, 1), (1, 0, 0)), ((0, 1, 0), (1, 1, 0), (1, 1, 1), (0, 1, 1)),
+              ((0, 0, 0), (1, 0, 0), (1, 1, 0), (0, 1, 0)), ((0, 0, 1), (0, 1, 1), (1, 1, 1), (1, 0, 1))):
+        bm.faces.new([v[idx(*c)] for c in f])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    return _obj_from_bm(bm, 'hexa', matkey, grp)
+
+def rock(grp, matkey, center, size, rot=(0, 0, 0), seed=0, jit=0.18):
+    """다듬은 돌 하나: 모따기한 상자의 꼭짓점을 조금씩 흔들어 손으로 깬 돌처럼 (굴뚝·주춧돌)."""
+    rng = random.Random(seed)
+    bm = bmesh.new()
+    bmesh.ops.create_cube(bm, size=1.0)
+    bm.transform(Matrix.Diagonal((*size, 1)))
+    bmesh.ops.bevel(bm, geom=list(bm.edges) + list(bm.verts), offset=min(size) * 0.22, offset_type='OFFSET', segments=1, profile=0.5, affect='EDGES', clamp_overlap=True)
+    for v in bm.verts:
+        v.co.x += rng.uniform(-jit, jit) * size[0] * 0.3
+        v.co.y += rng.uniform(-jit, jit) * size[1] * 0.3
+        v.co.z += rng.uniform(-jit, jit) * size[2] * 0.3
+    bm.transform(Matrix.Translation(Vector(center)) @ _rot(rot))
+    return _obj_from_bm(bm, 'rock', matkey, grp)
 
 def cyl(grp, matkey, center, r, h, axis='Z', seg=10, r2=None, rot=None, smooth=True):
     bm = bmesh.new()
@@ -183,7 +234,12 @@ def _rot(r):
 ANCHORS = []
 def anchor(name, loc):
     e = bpy.data.objects.new('anchor_' + name, None)
-    e.location = loc
+    loc = Vector(loc)
+    if name == 'dome':
+        e.location = loc * S
+    else:                                        # 이름표는 눈높이 근처에 있어야 하니 층 바닥에서의 높이는 그대로 둔다
+        fz = BZ if loc.z < -1 else (0.0 if loc.z < Z2 else (Z2 if loc.z < Z3 else Z3))
+        e.location = Vector((loc.x * S, loc.y * S, fz * S + (loc.z - fz)))
     bpy.context.scene.collection.objects.link(e)
     ANCHORS.append(e)
 
@@ -211,8 +267,8 @@ def wpos(side, u, v, n):
 def wsize(side, lu, lv, ln):
     return (lu, ln, lv) if side in 'SN' else (ln, lu, lv)
 
-def wbox(grp, matkey, side, u, v, n, lu, lv, ln):
-    return box(grp, matkey, wpos(side, u, v, n), wsize(side, lu, lv, ln))
+def wbox(grp, matkey, side, u, v, n, lu, lv, ln, bev=0.0):
+    return box(grp, matkey, wpos(side, u, v, n), wsize(side, lu, lv, ln), bev=bev)
 
 def wlen(side):
     return W if side in 'SN' else D
@@ -242,24 +298,24 @@ def rect_minus(grp, matkey, side, u_span, v_span, n, ln, openings):
 
 def window(grp, side, u0, u1, v0, v1, cross=True, n=0.0, glow='glow'):
     fw, fd = 0.09, T + 0.08
-    wbox(grp, 'wood2', side, (u0 + u1) / 2, v0 - fw / 2, n, u1 - u0 + 2 * fw, fw, fd + 0.04)   # 창턱
-    wbox(grp, 'wood2', side, (u0 + u1) / 2, v1 + fw / 2, n, u1 - u0 + 2 * fw, fw, fd)
-    wbox(grp, 'wood2', side, u0 - fw / 2, (v0 + v1) / 2, n, fw, v1 - v0, fd)
-    wbox(grp, 'wood2', side, u1 + fw / 2, (v0 + v1) / 2, n, fw, v1 - v0, fd)
+    wbox(grp, 'wood2', side, (u0 + u1) / 2, v0 - fw / 2, n, u1 - u0 + 2 * fw, fw, fd + 0.04, bev=0.012)   # 창턱
+    wbox(grp, 'wood2', side, (u0 + u1) / 2, v1 + fw / 2, n, u1 - u0 + 2 * fw, fw, fd, bev=0.012)
+    wbox(grp, 'wood2', side, u0 - fw / 2, (v0 + v1) / 2, n, fw, v1 - v0, fd, bev=0.012)
+    wbox(grp, 'wood2', side, u1 + fw / 2, (v0 + v1) / 2, n, fw, v1 - v0, fd, bev=0.012)
     wbox(grp, glow, side, (u0 + u1) / 2, (v0 + v1) / 2, n - 0.02, u1 - u0, v1 - v0, 0.03)
     # 디테일(2026-12-01 두호 '디테일 작업'): 바깥 창턱 돌출(물끊기)·몰딩 띠, 안쪽 창턱 선반, 가는 살(0.035) 격자
-    wbox(grp, 'wood2', side, (u0 + u1) / 2, v0 - fw - 0.02, n + fd / 2 - 0.02, u1 - u0 + 2 * fw + 0.1, 0.04, 0.16)       # 바깥 창턱
-    wbox(grp, 'plank2', side, (u0 + u1) / 2, v0 - fw - 0.015, n - fd / 2 - 0.07, u1 - u0 + 2 * fw + 0.04, 0.03, 0.22)   # 안쪽 선반
+    wbox(grp, 'wood2', side, (u0 + u1) / 2, v0 - fw - 0.02, n + fd / 2 - 0.02, u1 - u0 + 2 * fw + 0.1, 0.04, 0.16, bev=0.012)       # 바깥 창턱
+    wbox(grp, 'plank2', side, (u0 + u1) / 2, v0 - fw - 0.015, n - fd / 2 - 0.07, u1 - u0 + 2 * fw + 0.04, 0.03, 0.22, bev=0.012)   # 안쪽 선반
     for uu in (u0 - fw - 0.03, u1 + fw + 0.03):
-        wbox(grp, 'plank2', side, uu, (v0 + v1) / 2 + 0.03, n + fd / 2 - 0.045, 0.06, v1 - v0 + 2 * fw + 0.06, 0.03)     # 바깥 몰딩 세로(통나무 볼록면에 반쯤 묻힌다)
-    wbox(grp, 'plank2', side, (u0 + u1) / 2, v1 + fw + 0.03, n + fd / 2 - 0.045, u1 - u0 + 2 * fw + 0.12, 0.06, 0.03)    # 바깥 몰딩 위
+        wbox(grp, 'plank2', side, uu, (v0 + v1) / 2 + 0.03, n + fd / 2 - 0.045, 0.06, v1 - v0 + 2 * fw + 0.06, 0.03, bev=0.012)     # 바깥 몰딩 세로(통나무 볼록면에 반쯤 묻힌다)
+    wbox(grp, 'plank2', side, (u0 + u1) / 2, v1 + fw + 0.03, n + fd / 2 - 0.045, u1 - u0 + 2 * fw + 0.12, 0.06, 0.03, bev=0.012)    # 바깥 몰딩 위
     if cross:
         ncol = 2 if u1 - u0 > 1.0 else 1
         for k in range(1, ncol + 1):
-            wbox(grp, 'wood2', side, u0 + (u1 - u0) * k / (ncol + 1), (v0 + v1) / 2, n + 0.01, 0.035, v1 - v0, 0.05)
+            wbox(grp, 'wood2', side, u0 + (u1 - u0) * k / (ncol + 1), (v0 + v1) / 2, n + 0.01, 0.035, v1 - v0, 0.05, bev=0.012)
         nrow = 2 if v1 - v0 > 0.9 else 1
         for k in range(1, nrow + 1):
-            wbox(grp, 'wood2', side, (u0 + u1) / 2, v0 + (v1 - v0) * k / (nrow + 1), n + 0.01, u1 - u0, 0.035, 0.05)
+            wbox(grp, 'wood2', side, (u0 + u1) / 2, v0 + (v1 - v0) * k / (nrow + 1), n + 0.01, u1 - u0, 0.035, 0.05, bev=0.012)
 
 # ---------------------------------------------------------------- 1층: 통나무 벽
 OPEN1 = {
@@ -273,13 +329,27 @@ for side in 'SNEW':
     L = wlen(side)
     ops = OPEN1[side]
     rows = 11
+    lrng = random.Random({'S': 11, 'N': 12, 'E': 13, 'W': 14}[side])
+    ax_ = 'X' if side in 'SN' else 'Y'
     for k in range(rows):
         v = 0.12 + k * 0.24
         holes = [(o[0], o[1]) for o in ops if o[2] - 0.1 < v < o[3] + 0.1]
-        ext = 0.18 if (k % 2 == (0 if side in 'SN' else 1)) else 0.02    # 모서리에서 엇갈려 튀어나온 통나무 끝
-        for s0, s1 in subtract((-L / 2 - ext, L / 2 + ext), holes):
-            c = wpos(side, (s0 + s1) / 2, v, 0)
-            cyl(g, 'log' if k % 3 else 'log2', c, 0.128, s1 - s0, axis='X' if side in 'SN' else 'Y', seg=14)   # 14각(2026-11-27 리모델링 3 '통나무 둥글리기', 전엔 8각)
+        # 새로 짓기(2026-12-15): 통나무마다 굵기·끝 굵기·앞뒤 위치를 조금씩 달리하고(손으로 깎은 통나무), 모서리에서는 한 단 걸러
+        # 길게(0.24~0.3 m) 엇갈려 튀어나와 맞춤(새들 노치)처럼 보이게 한다. 튀어나온 끝에는 밝은 나이테 마구리를 붙인다.
+        out_ = (k % 2 == (0 if side in 'SN' else 1))
+        e0 = lrng.uniform(0.24, 0.3) if out_ else 0.02
+        e1 = lrng.uniform(0.24, 0.3) if out_ else 0.02
+        r = lrng.uniform(0.122, 0.134)
+        nj = lrng.uniform(-0.012, 0.012)
+        segs = subtract((-L / 2 - e0, L / 2 + e1), holes)
+        for s0, s1 in segs:
+            c = wpos(side, (s0 + s1) / 2, v + lrng.uniform(-0.006, 0.006), nj)
+            cyl(g, 'log' if (k + int(s0 * 3)) % 3 else 'log2', c, r, s1 - s0, axis=ax_, seg=14, r2=r * lrng.uniform(0.9, 0.97))   # 14각(2026-11-27), 끝이 가는 통나무
+        if out_:
+            for uu, sg in ((-L / 2 - e0, -1), (L / 2 + e1, 1)):
+                if not segs or not (segs[0][0] - 0.01 <= uu <= segs[-1][1] + 0.01):
+                    continue
+                cyl(g, 'logend', wpos(side, uu + sg * 0.004, v, nj), r * 0.93, 0.012, axis=ax_, seg=14)   # 마구리
     rect_minus(g, 'plaster', side, (-L / 2 + T, L / 2 - T), (0.06, H1), -T / 2 - 0.02, 0.04, ops)
     for o in ops:
         if o[4] == 'win':
@@ -311,14 +381,14 @@ for side in 'SNEW':
 # 띠보 (층 사이) — 앞뒤 면에 붙여 같이 걷힌다
 for side in 'SNEW':
     g = f'f1_wall_{side}'
-    wbox(g, 'beam', side, 0, H1 + BAND / 2, 0.04, wlen(side) + 0.3, BAND, T + 0.08)
+    wbox(g, 'beam', side, 0, H1 + BAND / 2, 0.04, wlen(side) + 0.3, BAND, T + 0.08, bev=0.025)
 
 # 모서리 기둥 (앞·뒤 벽에 속함)
 for sx in (-1, 1):
     for sy, side in ((-1, 'S'), (1, 'N')):
         x, y = sx * (W / 2 - 0.06), sy * (D / 2 - 0.06)
-        cyl(f'f1_wall_{side}', 'log2', (x, y, (H1 + BAND) / 2), 0.17, H1 + BAND, seg=10)
-        cyl(group(f'f2_wall_{side}', 2, side), 'log2', (x, y, Z2 + H2 / 2 + 0.1), 0.15, H2 + 0.2, seg=10)
+        # 1층 모서리는 기둥 없이 통나무 끝이 엇갈려 맞물린다(2026-12-15). 2층은 각진 귀기둥(콘셉트 그림의 굵은 각재)
+        box(group(f'f2_wall_{side}', 2, side), 'beam', (x + sx * 0.03, y + sy * 0.03, Z2 + H2 / 2 + 0.1), (0.24, 0.24, H2 + 0.2), bev=0.02)
 
 # ---------------------------------------------------------------- 2층: 세로 널빤지 벽
 OPEN2 = {
@@ -331,19 +401,26 @@ for side in 'SNEW':
     g = group(f'f2_wall_{side}', 2, side)
     L = wlen(side)
     ops = [(a, b, Z2 + c, Z2 + d, k) for a, b, c, d, k in OPEN2[side]]
-    pw = 0.3
-    n_pl = int(L / pw)
-    for i in range(n_pl):
-        u0 = -L / 2 + i * pw
-        u1 = u0 + pw - 0.015
+    # 새로 짓기(2026-12-15): 너비가 제각각인 세로 널(0.2~0.36 m) + 이음매를 덮는 쫄대(board-and-batten). 널은 앞뒤로 조금씩 들쭉날쭉.
+    prng = random.Random({'S': 21, 'N': 22, 'E': 23, 'W': 24}[side])
+    edges_ = [-L / 2]
+    while edges_[-1] < L / 2 - 0.2:
+        edges_.append(min(L / 2, edges_[-1] + prng.uniform(0.2, 0.36)))
+    edges_[-1] = L / 2
+    for i, (u0, u1) in enumerate(zip(edges_, edges_[1:])):
         mid = (u0 + u1) / 2
         holes = [(o[2], o[3]) for o in ops if o[0] - 0.02 < mid < o[1] + 0.02]
+        nn = 0.03 + prng.uniform(-0.008, 0.008)
         for v0, v1 in subtract((Z2, Z2 + H2 + 0.2), holes):
-            wbox(g, 'plank' if i % 3 else 'plank2', side, mid, (v0 + v1) / 2, 0.03, u1 - u0, v1 - v0, 0.07)
+            wbox(g, 'plank' if i % 3 else 'plank2', side, mid, (v0 + v1) / 2, nn, u1 - u0 - 0.006, v1 - v0, 0.07)
+        if i and abs(u0) < L / 2 - 0.15:
+            bh = [(o[2] - 0.12, o[3] + 0.12) for o in ops if o[0] - 0.16 < u0 < o[1] + 0.16]
+            for v0, v1 in subtract((Z2 + 0.02, Z2 + H2 + 0.1), bh):
+                wbox(g, 'wood2', side, u0, (v0 + v1) / 2, 0.085, 0.055, v1 - v0, 0.03)   # 쫄대
     rect_minus(g, 'plaster', side, (-L / 2 + T, L / 2 - T), (Z2, Z2 + H2 + 0.2), -T / 2 - 0.02, 0.04, ops)
     for o in ops:
         window(g, side, o[0], o[1], o[2], o[3])
-    wbox(g, 'beam', side, 0, Z3 - 0.1, 0.06, L + 0.3, 0.2, T + 0.1)       # 처마 띠보
+    wbox(g, 'beam', side, 0, Z3 - 0.1, 0.06, L + 0.3, 0.2, T + 0.1, bev=0.025)       # 처마 띠보
 
 # 베이크 전용 가림막(라이트맵, 2026-11-24): 8각 통나무·널빤지 틈으로 Cycles 빛이 새어 안쪽 벽에 줄무늬가 생기므로 벽 두께를 채우는 판을 두고,
 # 굽고 나면 내보내기 전에 지운다(glb 에 안 들어간다). 창·문 구멍은 그대로 둔다.
@@ -360,8 +437,8 @@ box(gf1, 'floor', (0, 0, 0.04), (W - 0.1, D - 0.1, 0.08))
 # 계단(1인칭 걷기용, 2026-11-23): 서쪽 벽을 따라 남→북으로 오르는 직선 계단 둘. 1층→2층은 찻집 왼쪽 벽, 2층→3층은 그 바로 위, 루프탑 데크로 나온다.
 # 위층 바닥에는 계단 머리 위 구멍(STAIR_HOLE). building.js 의 발높이(surfaces)·충돌 수치가 이 좌표와 같아야 한다.
 SX0, SX1 = -2.85, -2.0                 # 계단 폭 (x)
-ST12 = (-0.6, 2.28, 0.08, Z2, 12)      # (아래 y, 위 y, 아래 z, 위 z, 단 수)
-ST23 = (-0.6, 2.1, Z2, Z3, 12)
+ST12 = (-0.6, 2.28, 0.08, Z2, 18)      # 18단: 1.5배로 키운 뒤 한 단 0.24 m      # (아래 y, 위 y, 아래 z, 위 z, 단 수)
+ST23 = (-0.6, 2.1, Z2, Z3, 18)
 HOLE12 = (SX0 - 0.05, SX1 + 0.05, 0.25, ST12[1])   # 2층 바닥 구멍 (1층 계단 머리 위)
 HOLE23 = (SX0 - 0.05, SX1 + 0.05, 0.3, ST23[1])    # 3층 바닥 구멍
 gf2 = group('f2_floor', 2)
@@ -414,22 +491,35 @@ box(gB, 'stone', (BIX + 0.18, 0, (BZ - 0.03) / 2), (0.36, D + 0.12, -BZ - 0.03))
 for y0, y1 in subtract((-D / 2 - 0.06, D / 2 + 0.06), [CELLAR_DOOR]):                           # 서벽 (문 구멍)
     box(gB, 'stone', (-BIX - 0.18, (y0 + y1) / 2, (BZ - 0.03) / 2), (0.36, y1 - y0, -BZ - 0.03))
 box(gB, 'stone', (-BIX - 0.18, sum(CELLAR_DOOR) / 2, (BZ + 2.2 - 0.05) / 2), (0.36, CELLAR_DOOR[1] - CELLAR_DOOR[0], -0.05 - (BZ + 2.2)))   # 문 위 벽(문 높이 2.2 m)
-box(gB, 'plank2', (2.0, -1.5, BZ + 0.25), (0.6, 0.6, 0.5))                                       # 상자 하나
+with item((2.0, -1.5, BZ)):
+    box(gB, 'plank2', (2.0, -1.5, BZ + 0.25), (0.6, 0.6, 0.5))                                       # 상자 하나
 # 블랙홀멍(두호 2026-11-23): 방 한가운데 캠프파이어처럼 블랙홀이 뜬다 — 사이트가 셰이더로 그린다(blackhole.js). 방을 거의 채우는 크기(원반 반지름 1.9 m, 2026-11-25)라
 # 기둥·등은 없고, 긴 의자 둘은 남·북 벽에 붙여 가운데를 본다. 자리는 building.js OBST.B 와 같다.
 for yb in (-1.95, 1.95):
-    box(gB, 'plank2', (0, yb, BZ + 0.42), (1.8, 0.42, 0.06))
-    for x in (-0.78, 0.78):
-        box(gB, 'beam', (x, yb, BZ + 0.2), (0.08, 0.36, 0.4))
+    with item((0.0, math.copysign(BIY, yb), BZ)):
+        box(gB, 'plank2', (0, yb, BZ + 0.42), (1.8, 0.42, 0.06))
+        for x in (-0.78, 0.78):
+            box(gB, 'beam', (x, yb, BZ + 0.2), (0.08, 0.36, 0.4))
 anchor('cellar', (0.0, 1.2, BZ + 1.4))
 # 구덩이: 돌계단(북→남으로 내려감) + 바닥 + 서쪽·남쪽 옹벽(땅 위 0.5 m 난간)
 gC0 = group('cellar_stairs', 0)
-stairs(gC0, ['stone', 'stone2'], TRX0 + 0.08, TRX1, TRY1, CELLAR_DOOR[1] + 0.0, 0.0, BZ, 18, base=BZ - 0.1)   # 역방향: 북(땅)→남(바닥)
+stairs(gC0, ['stone', 'stone2'], TRX0 + 0.08, TRX1, TRY1, CELLAR_DOOR[1] + 0.0, 0.0, BZ, 27, base=BZ - 0.1)   # 역방향: 북(땅)→남(바닥)
 box(gC0, 'stone2', ((TRX0 + 0.08 + TRX1) / 2, (TRY0 + CELLAR_DOOR[1]) / 2, BZ - 0.05), (TRX1 - TRX0 - 0.08, CELLAR_DOOR[1] - TRY0, 0.1))
 box(gC0, 'stone', (TRX0 - 0.06, (TRY0 + TRY1) / 2, (BZ - 0.1 + 0.5) / 2), (0.2, TRY1 - TRY0 + 0.3, 0.6 - BZ))
 box(gC0, 'stone', ((TRX0 + TRX1) / 2 - 0.06, TRY0 - 0.08, (BZ - 0.1 + 0.5) / 2), (TRX1 - TRX0 + 0.3, 0.2, 0.6 - BZ))
 box(g0, 'grass2', (0, -D / 2 - 0.9, -0.005), (1.2, 1.4, 0.02))           # 문 앞 흙길 자국
 box(g0, 'stone2', (0, 0, 0.0), (W + 0.12, D + 0.12, 0.06))                # 주춧돌 띠
+# 주춧돌(2026-12-15 새로 짓기): 통나무 아래 둘레에 다듬은 돌을 한 줄. 벽 바깥으로 조금 나와 집이 땅에 앉아 보인다. 문지방 자리는 비운다.
+_srng = random.Random(41)
+for side in 'SNEW':
+    L = wlen(side)
+    u = -L / 2 - 0.1
+    while u < L / 2 + 0.1:
+        lw = _srng.uniform(0.26, 0.46)
+        cu = min(u + lw / 2, L / 2 + 0.1 - lw / 2 + 0.05)
+        if not (side == 'S' and 0.2 < cu < 1.4):
+            rock(g0, 'stone' if _srng.random() < 0.5 else 'stone2', wpos(side, cu, 0.02, 0.06), wsize(side, lw - 0.02, 0.17, 0.24), seed=_srng.randrange(10**6), jit=0.12)
+        u += lw
 # 돌길: 문(x≈0.8) 앞에서 남쪽 터 끝까지, 납작한 돌을 엇갈려
 _rng = random.Random(3)
 for i in range(16):
@@ -487,17 +577,49 @@ for side, g, sgn in (('E', gE, 1), ('W', gW, -1)):
         for y0_, y1_ in ybands:
             slope_box(g, 'plank', sgn, cx, cz, -0.5, 0.5, y0_, y1_, 0.0, 0.1)
         slope_box(g, 'plank', sgn, cx, cz, -0.5, t_cut, YD0, YD1, 0.0, 0.1)                 # 도머 위쪽(용마루 쪽)은 지붕 그대로
-    rows = 10
+    # 새로 짓기(2026-12-15): 띠 지붕널 대신 나무 너와(shake)를 한 장씩. 줄마다 반 장 엇갈리고, 너비·길이·색이 조금씩 다르며
+    # 아래 끝이 들려(위 줄이 아래 줄을 덮는다) 지붕에 층이 진다. 처마 쪽(t=+0.5)부터 용마루 쪽으로.
+    rows = 13
+    srng = random.Random(51 if side == 'E' else 52)
+    def shake(t0, t1, y0, y1):
+        w_ = y1 - y0
+        if w_ < 0.05:
+            return
+        mk = ('wood2', 'beam', 'wood2', 'shingle2')[srng.randrange(4)]
+        base = 0.065 + srng.uniform(-0.004, 0.004)
+        d_ = Vector((sgn * math.cos(ang), 0, -math.sin(ang))) * slope_len
+        n_ = Vector((sgn * math.sin(ang), 0, math.cos(ang)))
+        P0 = Vector((cx, 0, cz))
+        def P(t, y, h):
+            return P0 + d_ * t + n_ * h + Vector((0, y, 0))
+        pts = []
+        for t, lift_ in ((t0, 0.0), (t1, 0.03)):          # 아래 끝이 0.03 들린다
+            for yy in (y0 + 0.008, y1 - 0.008):
+                for hh in (0.0, 0.032):
+                    pts.append(P(t, yy, base + lift_ + hh))
+        hexa(g, mk, pts)
     for k in range(rows):
-        t0, t1 = k / rows - 0.5, (k + 1) / rows - 0.5
-        mk = 'shingle' if k % 2 else 'shingle2'
+        t1 = 0.5 - k / rows + 0.012                     # 아래 끝(처마 쪽), 아래 줄 위로 살짝 겹친다
+        t0 = 0.5 - (k + 1.6) / rows                     # 위 끝은 다음 줄 밑으로 들어간다
+        t0 = max(t0, -0.5)
+        def row_span(y0, y1, k=k, t0=t0, t1=t1):
+            y = y0 - (0.14 if k % 2 else 0.0)
+            while y < y1:
+                w_ = srng.uniform(0.2, 0.34)
+                a, b = max(y, y0), min(y + w_, y1)
+                tt1 = t1 + srng.uniform(-0.008, 0.006)
+                if side == 'E' or tt1 <= t_cut or not (YD0 < (a + b) / 2 < YD1):
+                    shake(t0, tt1, a, b)
+                elif t0 < t_cut:
+                    shake(t0, t_cut, a, b)
+                y += w_
         if side == 'E' or t1 <= t_cut:
-            slope_box(g, mk, sgn, cx, cz, t0, t1, -D / 2 - 0.32, D / 2 + 0.32, 0.07, 0.05, pad=0.04)
+            row_span(-D / 2 - 0.32, D / 2 + 0.32)
         else:
             for y0_, y1_ in ybands:
-                slope_box(g, mk, sgn, cx, cz, t0, t1, y0_ - 0.02, y1_ + 0.02, 0.07, 0.05, pad=0.04)
+                row_span(y0_ - 0.02, y1_ + 0.02)
             if t0 < t_cut:
-                slope_box(g, mk, sgn, cx, cz, t0, t_cut, YD0, YD1, 0.07, 0.05, pad=0.04)
+                row_span(YD0, YD1)
     # 처마 밑 서까래 끝 (동쪽 처마는 바깥에서 보인다)
     if side == 'E':
         ex = cx + math.cos(ang) * slope_len * 0.5 - 0.25
@@ -518,7 +640,15 @@ for yp in (YD0 + 0.05, YD1 - 0.05):
 box(gDm, 'wood2', (XA - 0.08, (YD0 + YD1) / 2, HD - 0.15), (0.1, YD1 - YD0, 0.1))                 # 문미
 box(gDm, 'beam', (XA - 0.08, (YD0 + YD1) / 2, Z3 + 0.02), (0.14, YD1 - YD0, 0.04))                 # 문턱
 # 용마루
-box(gW, 'dark', (XR, 0, ZK + RIDGE + 0.05), (0.26, D + 0.7, 0.22))
+# 용마루: 두 장의 널이 ㅅ자로 맞물린 용마루 덮개(2026-12-15)
+for sgn_ in (-1, 1):
+    box(gW, 'beam', (XR + sgn_ * 0.09, 0, ZK + RIDGE + 0.1 - 0.05), (0.24, D + 0.72, 0.05), rot=(0, sgn_ * ang, 0), bev=0.012)
+# 처마 널(fascia): 지붕널 끝을 가리는 띠판. 동쪽은 벽 바깥 처마, 서쪽은 데크 쪽
+for sgn_, g_ in ((1, gE), (-1, gW)):
+    cx_ = XR + sgn_ * (AW / 4) + sgn_ * 0.12
+    ep = Vector((cx_, 0, ZK + RIDGE / 2 - 0.08)) + Vector((sgn_ * math.cos(ang), 0, -math.sin(ang))) * (0.5 * math.hypot(RIDGE, AW / 2) + 0.225)
+    for y0_, y1_ in ([(-D / 2 - 0.34, D / 2 + 0.34)] if sgn_ > 0 else [(-D / 2 - 0.34, YD0 - 0.02), (YD1 + 0.02, D / 2 + 0.34)]):   # 서쪽은 도머 입구를 비운다
+        box(g_, 'wood2', (ep.x + sgn_ * 0.02, (y0_ + y1_) / 2, ep.z + 0.02), (0.05, y1_ - y0_, 0.2), bev=0.01)
 
 # 박공벽 (정면 S · 뒷면 N): 세로 널을 삼각형으로 자른다
 for side, y in (('S', -D / 2 + 0.1), ('N', D / 2 - 0.1)):
@@ -554,7 +684,7 @@ for side, y in (('S', -D / 2 + 0.1), ('N', D / 2 - 0.1)):
     for sgn in (-1, 1):
         ex = XR + sgn * AW / 4
         box(g, 'wood2', (ex, y + (-0.1 if side == 'S' else 0.1), ZK + RIDGE / 2 + 0.02),
-            (math.hypot(RIDGE, AW / 2) + 0.4, 0.08, 0.16), rot=(0, sgn * ang, 0))
+            (math.hypot(RIDGE, AW / 2) + 0.4, 0.09, 0.2), rot=(0, sgn * ang, 0), bev=0.015)
 
 # 루프탑 난간 (S·W·N 가장자리)
 gT = group('f3_terrace', 3)
@@ -564,10 +694,10 @@ def rail(p0, p1, h=0.8):
     n = max(2, int(d.length / 0.45) + 1)
     for i in range(n):
         p = p0 + d * (i / (n - 1))
-        box(gT, 'wood2', (p.x, p.y, Z3 + h / 2), (0.08, 0.08, h))
+        box(gT, 'wood2', (p.x, p.y, Z3 + h / 2), (0.08, 0.08, h), bev=0.012)
     mid = (p0 + p1) / 2
     ax = 0 if abs(d.x) > abs(d.y) else math.pi / 2
-    box(gT, 'beam', (mid.x, mid.y, Z3 + h), (d.length + 0.1, 0.12, 0.08), rot=(0, 0, ax))
+    box(gT, 'beam', (mid.x, mid.y, Z3 + h), (d.length + 0.1, 0.12, 0.08), rot=(0, 0, ax), bev=0.015)
     box(gT, 'beam', (mid.x, mid.y, Z3 + h * 0.45), (d.length, 0.05, 0.05), rot=(0, 0, ax))
 e = 0.08
 rail((-W / 2 + e, -D / 2 + e), (XA, -D / 2 + e))
@@ -577,30 +707,34 @@ for p0, p1 in RAIL_LATER:          # 계단 머리 둘레
     rail(p0, p1, h=0.85)
 
 def chair(g, x, y, z, face=0.0, col='plank'):
-    R = Matrix.Rotation(face, 4, 'Z')
-    def P(dx, dy, dz):
-        v = R @ Vector((dx, dy, dz))
-        return (x + v.x, y + v.y, z + v.z)
-    # 디테일(2026-12-01): 둥근 다리(아래로 가늘게)·가로대·방석·살 세 개 등받이
-    box(g, col, P(0, 0, 0.42), (0.46, 0.46, 0.04), rot=(0, 0, face))
-    box(g, 'rug', P(0, -0.02, 0.455), (0.36, 0.34, 0.03), rot=(0, 0, face))
-    for dx in (-0.19, 0.19):
-        for dy in (-0.19, 0.19):
-            cyl(g, 'wood2', P(dx, dy, 0.2), 0.024, 0.4, r2=0.018, seg=8)
-    for (a, b, lu, lv) in ((0, -0.19, 0.36, 0.022), (0, 0.19, 0.36, 0.022), (-0.19, 0, 0.022, 0.36), (0.19, 0, 0.022, 0.36)):
-        box(g, 'wood2', P(a, b, 0.14), (lu, lv, 0.022), rot=(0, 0, face))
-    for dx in (-0.19, 0.19):
-        box(g, 'wood2', P(dx, 0.215, 0.72), (0.04, 0.04, 0.58), rot=(0.12, 0, face))
-    for zz in (0.56, 0.72, 0.88):
-        box(g, col, P(0, 0.215 + 0.12 * (zz - 0.72), zz), (0.34, 0.03, 0.09), rot=(0.12, 0, face))
+    with item((x, y, z)):
+        R = Matrix.Rotation(face, 4, 'Z')
+        def P(dx, dy, dz):
+            v = R @ Vector((dx, dy, dz))
+            return (x + v.x, y + v.y, z + v.z)
+        # 디테일(2026-12-01): 둥근 다리(아래로 가늘게)·가로대·방석·살 세 개 등받이
+        box(g, col, P(0, 0, 0.42), (0.46, 0.46, 0.04), rot=(0, 0, face))
+        box(g, 'rug', P(0, -0.02, 0.455), (0.36, 0.34, 0.03), rot=(0, 0, face))
+        for dx in (-0.19, 0.19):
+            for dy in (-0.19, 0.19):
+                cyl(g, 'wood2', P(dx, dy, 0.2), 0.024, 0.4, r2=0.018, seg=8)
+        for (a, b, lu, lv) in ((0, -0.19, 0.36, 0.022), (0, 0.19, 0.36, 0.022), (-0.19, 0, 0.022, 0.36), (0.19, 0, 0.022, 0.36)):
+            box(g, 'wood2', P(a, b, 0.14), (lu, lv, 0.022), rot=(0, 0, face))
+        for dx in (-0.19, 0.19):
+            box(g, 'wood2', P(dx, 0.215, 0.72), (0.04, 0.04, 0.58), rot=(0.12, 0, face))
+        for zz in (0.56, 0.72, 0.88):
+            box(g, col, P(0, 0.215 + 0.12 * (zz - 0.72), zz), (0.34, 0.03, 0.09), rot=(0.12, 0, face))
 
 chair(gT, -2.2, 1.1, Z3, math.pi * 0.15)
 chair(gT, -1.2, 1.4, Z3, -math.pi * 0.1)
-box(gT, 'blanket', (-2.15, 1.25, Z3 + 0.62), (0.5, 0.12, 0.42), rot=(0.25, 0, math.pi * 0.15))
-cyl(gT, 'pot', (-2.6, -1.9, Z3 + 0.2), 0.2, 0.4, r2=0.16, seg=10)
-leaf_cards(gT, (-2.6, -1.9, Z3 + 0.6), 0.32, 90, seed=31, size=0.15, scale=(1, 1, 1.2))
-box(gT, 'plank2', (-1.7, -1.2, Z3 + 0.25), (0.5, 0.5, 0.05))                # 작은 탁자
-cyl(gT, 'cream', (-1.65, -1.15, Z3 + 0.32), 0.06, 0.1, seg=10)
+with item((-2.2, 1.1, Z3)):
+    box(gT, 'blanket', (-2.15, 1.25, Z3 + 0.62), (0.5, 0.12, 0.42), rot=(0.25, 0, math.pi * 0.15))
+with item((-2.6, -1.9, Z3)):
+    cyl(gT, 'pot', (-2.6, -1.9, Z3 + 0.2), 0.2, 0.4, r2=0.16, seg=10)
+    leaf_cards(gT, (-2.6, -1.9, Z3 + 0.6), 0.32, 90, seed=31, size=0.15, scale=(1, 1, 1.2))
+with item((-1.7, -1.2, Z3)):
+    box(gT, 'plank2', (-1.7, -1.2, Z3 + 0.25), (0.5, 0.5, 0.05))                # 작은 탁자
+    cyl(gT, 'cream', (-1.65, -1.15, Z3 + 0.32), 0.06, 0.1, seg=10)
 # 줄 전구
 for i in range(9):
     t = i / 8
@@ -610,19 +744,38 @@ for i in range(9):
 # 굴뚝 (용마루 뒤쪽, 걷히지 않음)
 gC = group('f3_chimney', 3)
 cxh, cyh = XB - 0.9, D / 2 - 0.9
-box(gC, 'stone', (cxh, cyh, (Z3 + ZK + RIDGE + 1.0) / 2 + 0.3), (0.6, 0.6, ZK + RIDGE + 0.4 - Z3))
-for k in range(6):
-    box(gC, 'stone2', (cxh, cyh, Z3 + 0.6 + k * 0.42), (0.62, 0.62, 0.05))
-box(gC, 'stone2', (cxh, cyh, ZK + RIDGE + 0.75), (0.74, 0.74, 0.12))
+box(gC, 'stone2', (cxh, cyh, (Z3 + ZK + RIDGE + 1.0) / 2 + 0.3), (0.56, 0.56, ZK + RIDGE + 0.4 - Z3))   # 속(줄눈 색)
+# 새로 짓기(2026-12-15): 겉은 깬 돌을 한 켜씩 엇갈려 쌓는다 (콘셉트 그림의 돌 굴뚝)
+_crng = random.Random(61)
+zc, ztop = Z3, ZK + RIDGE + 0.69
+while zc < ztop - 0.05:
+    ch = min(_crng.uniform(0.16, 0.24), ztop - zc)
+    for fx, fy, along in ((0, -1, 'x'), (0, 1, 'x'), (-1, 0, 'y'), (1, 0, 'y')):
+        u = -0.32 - _crng.uniform(0, 0.12)
+        while u < 0.32:
+            sw = _crng.uniform(0.16, 0.3)
+            a, b = max(u, -0.32), min(u + sw, 0.32)
+            if b - a > 0.06:
+                cu = (a + b) / 2
+                pos = (cxh + (cu if along == 'x' else fx * 0.28), cyh + (cu if along == 'y' else fy * 0.28), zc + ch / 2)
+                sz = (b - a - 0.015, 0.1, ch - 0.015) if along == 'x' else (0.1, b - a - 0.015, ch - 0.015)
+                rock(gC, 'stone' if _crng.random() < 0.6 else 'stone2', pos, sz, seed=_crng.randrange(10**6), jit=0.1)
+            u += sw
+    zc += ch
+box(gC, 'stone2', (cxh, cyh, ZK + RIDGE + 0.75), (0.78, 0.78, 0.12), bev=0.025)
 box(gC, 'dark', (cxh, cyh, ZK + RIDGE + 0.8), (0.34, 0.34, 0.06))
 
 # 돔 천문대 (동쪽 경사면 위, 걷히지 않음 — 집의 상징)
 gD = group('f3_dome', 3)
 dx, dy = XR + 0.95, -0.1
 dz = roof_z(dx)
-cyl(gD, 'plank', (dx, dy, dz - 0.05), 0.72, 0.9, seg=16)
+cyl(gD, 'beam', (dx, dy, dz - 0.05), 0.69, 0.9, seg=16)
+# 새로 짓기(2026-12-15): 통(나무 쪽널 22장) + 쇠테 셋 — 콘셉트 그림의 나무 통 받침
+for i in range(22):
+    a = i * 2 * math.pi / 22
+    box(gD, 'plank' if i % 3 else 'plank2', (dx + 0.705 * math.cos(a), dy + 0.705 * math.sin(a), dz - 0.05), (0.05, 0.2, 0.9), rot=(0, 0, a), bev=0.01)
 for k in range(3):
-    cyl(gD, 'beam', (dx, dy, dz - 0.35 + k * 0.3), 0.735, 0.04, seg=16)
+    cyl(gD, 'dark', (dx, dy, dz - 0.38 + k * 0.32), 0.742, 0.045, seg=22)
 cyl(gD, 'paper', (dx, dy, dz + 0.42), 0.8, 0.08, seg=16)
 sphere(gD, 'cream', (dx, dy, dz + 0.45), 0.76, seg=16, half=True)
 for k in range(-2, 3):          # 돔 판 이음선
@@ -644,104 +797,120 @@ cyl(gD, 'brass', tuple(base + tel_dir * (0.1)), 0.13, 0.3, rot=Rt, seg=12)
 # ---------------------------------------------------------------- 1층 찻집 소품
 g1 = group('f1_props', 1)
 Zf = 0.08
-box(g1, 'rug', (-1.3, -0.5, Zf + 0.01), (2.3, 1.7, 0.02))
-for k, x in enumerate([-2.2, -1.75, -1.3, -0.85, -0.4]):
-    box(g1, 'rule', (x, -0.5, Zf + 0.022), (0.04, 1.6, 0.005))
+with item((-1.3, -0.5, Zf)):
+    box(g1, 'rug', (-1.3, -0.5, Zf + 0.01), (2.3, 1.7, 0.02))
+    for k, x in enumerate([-2.2, -1.75, -1.3, -0.85, -0.4]):
+        box(g1, 'rule', (x, -0.5, Zf + 0.022), (0.04, 1.6, 0.005))
 # 카운터 (ㄱ자)
-box(g1, 'beam', (1.75, 1.05, Zf + 0.5), (1.7, 0.6, 1.0))
-box(g1, 'plank', (1.75, 1.05, Zf + 1.03), (1.8, 0.7, 0.06))
-box(g1, 'beam', (2.35, 0.2, Zf + 0.5), (0.6, 1.2, 1.0))
-box(g1, 'plank', (2.35, 0.2, Zf + 1.03), (0.7, 1.3, 0.06))
-for i in range(6):
-    box(g1, 'plank2', (0.95 + i * 0.32, 0.74, Zf + 0.5), (0.04, 0.02, 0.9))
-box(g1, 'plank2', (1.75, 0.74, Zf + 0.96), (1.7, 0.02, 0.04))                       # 디테일(2026-12-01): 앞판 위·아래 띠, 상판 가장자리 둥근 테
-box(g1, 'plank2', (1.75, 0.74, Zf + 0.07), (1.7, 0.02, 0.04))
-cyl(g1, 'beam', (1.75, 0.69, Zf + 1.03), 0.025, 1.8, axis='X', seg=8)
-cyl(g1, 'jar', (1.05, 1.1, Zf + 1.07), 0.13, 0.02, seg=12)                           # 케이크 돔
-sphere(g1, 'jar', (1.05, 1.1, Zf + 1.08), 0.12, seg=12, half=True)
-cyl(g1, 'red', (1.05, 1.1, Zf + 1.1), 0.08, 0.05, seg=12)
-for k in range(3):                                                                    # 쌓은 잔
-    cyl(g1, 'cream', (1.5, 1.2, Zf + 1.1 + k * 0.07), 0.05, 0.07, r2=0.044, seg=10)
-# 카운터 위: 드립 주전자, 드리퍼, 원두 병
-cyl(g1, 'dark', (1.3, 1.05, Zf + 1.17), 0.11, 0.22, r2=0.07, seg=12)
-cyl(g1, 'dark', (1.15, 1.05, Zf + 1.2), 0.012, 0.25, rot=(0, -1.1, 0), seg=6)
-cyl(g1, 'cream', (1.75, 1.0, Zf + 1.14), 0.08, 0.16, r2=0.04, seg=12)
-cyl(g1, 'jar', (1.75, 1.0, Zf + 1.06), 0.07, 0.1, seg=12)
-for i, x in enumerate([2.15, 2.35]):
-    cyl(g1, 'jar', (x, 0.0, Zf + 1.16), 0.07, 0.2, seg=10)
-    cyl(g1, 'coffee', (x, 0.0, Zf + 1.11), 0.065, 0.1, seg=10)
+with item((W / 2 - T, D / 2 - T, Zf)):
+    box(g1, 'beam', (1.75, 1.05, Zf + 0.5), (1.7, 0.6, 1.0))
+    box(g1, 'plank', (1.75, 1.05, Zf + 1.03), (1.8, 0.7, 0.06))
+    box(g1, 'beam', (2.35, 0.2, Zf + 0.5), (0.6, 1.2, 1.0))
+    box(g1, 'plank', (2.35, 0.2, Zf + 1.03), (0.7, 1.3, 0.06))
+    for i in range(6):
+        box(g1, 'plank2', (0.95 + i * 0.32, 0.74, Zf + 0.5), (0.04, 0.02, 0.9))
+    box(g1, 'plank2', (1.75, 0.74, Zf + 0.96), (1.7, 0.02, 0.04))                       # 디테일(2026-12-01): 앞판 위·아래 띠, 상판 가장자리 둥근 테
+    box(g1, 'plank2', (1.75, 0.74, Zf + 0.07), (1.7, 0.02, 0.04))
+    cyl(g1, 'beam', (1.75, 0.69, Zf + 1.03), 0.025, 1.8, axis='X', seg=8)
+    cyl(g1, 'jar', (1.05, 1.1, Zf + 1.07), 0.13, 0.02, seg=12)                           # 케이크 돔
+    sphere(g1, 'jar', (1.05, 1.1, Zf + 1.08), 0.12, seg=12, half=True)
+    cyl(g1, 'red', (1.05, 1.1, Zf + 1.1), 0.08, 0.05, seg=12)
+    for k in range(3):                                                                    # 쌓은 잔
+        cyl(g1, 'cream', (1.5, 1.2, Zf + 1.1 + k * 0.07), 0.05, 0.07, r2=0.044, seg=10)
+    # 카운터 위: 드립 주전자, 드리퍼, 원두 병
+    cyl(g1, 'dark', (1.3, 1.05, Zf + 1.17), 0.11, 0.22, r2=0.07, seg=12)
+    cyl(g1, 'dark', (1.15, 1.05, Zf + 1.2), 0.012, 0.25, rot=(0, -1.1, 0), seg=6)
+    cyl(g1, 'cream', (1.75, 1.0, Zf + 1.14), 0.08, 0.16, r2=0.04, seg=12)
+    cyl(g1, 'jar', (1.75, 1.0, Zf + 1.06), 0.07, 0.1, seg=12)
+    for i, x in enumerate([2.15, 2.35]):
+        cyl(g1, 'jar', (x, 0.0, Zf + 1.16), 0.07, 0.2, seg=10)
+        cyl(g1, 'coffee', (x, 0.0, Zf + 1.11), 0.065, 0.1, seg=10)
 # 뒷벽 선반 + 병·머그
-for k, z in enumerate([1.35, 1.75, 2.15]):
-    box(g1, 'plank2', (-1.0, D / 2 - T - 0.15, z), (1.6, 0.26, 0.05))
-    for i in range(5):
-        x = -1.65 + i * 0.32
-        if (i + k) % 2:
-            cyl(g1, 'jar', (x, D / 2 - T - 0.15, z + 0.12), 0.07, 0.2, seg=10)
-            cyl(g1, 'coffee', (x, D / 2 - T - 0.15, z + 0.08), 0.066, 0.1, seg=10)
-        else:
-            cyl(g1, 'cream' if i % 3 else 'green', (x, D / 2 - T - 0.15, z + 0.08), 0.06, 0.12, seg=10)
-    if k == 0:                                                                        # 디테일(2026-12-01): 맨 아래 선반 끝에 책 몇 권
-        for j in range(4):
-            box(g1, ['red', 'night', 'sage', 'rule'][j], (-0.3 + j * 0.035, D / 2 - T - 0.15, z + 0.12 - 0.01 * (j % 2)), (0.03, 0.2, 0.2 - 0.02 * (j % 2)))
+with item((-1.0, D / 2 - T, Zf)):
+    for k, z in enumerate([1.35, 1.75, 2.15]):
+        box(g1, 'plank2', (-1.0, D / 2 - T - 0.15, z), (1.6, 0.26, 0.05))
+        for i in range(5):
+            x = -1.65 + i * 0.32
+            if (i + k) % 2:
+                cyl(g1, 'jar', (x, D / 2 - T - 0.15, z + 0.12), 0.07, 0.2, seg=10)
+                cyl(g1, 'coffee', (x, D / 2 - T - 0.15, z + 0.08), 0.066, 0.1, seg=10)
+            else:
+                cyl(g1, 'cream' if i % 3 else 'green', (x, D / 2 - T - 0.15, z + 0.08), 0.06, 0.12, seg=10)
+        if k == 0:                                                                        # 디테일(2026-12-01): 맨 아래 선반 끝에 책 몇 권
+            for j in range(4):
+                box(g1, ['red', 'night', 'sage', 'rule'][j], (-0.3 + j * 0.035, D / 2 - T - 0.15, z + 0.12 - 0.01 * (j % 2)), (0.03, 0.2, 0.2 - 0.02 * (j % 2)))
 # 칠판 메뉴판
-box(g1, 'wood2', (1.45, D / 2 - T - 0.05, 1.95), (1.4, 0.04, 0.9))
-box(g1, 'night', (1.45, D / 2 - T - 0.075, 1.95), (1.28, 0.03, 0.78))
-for i in range(4):
-    box(g1, 'paper', (1.3, D / 2 - T - 0.095, 2.2 - i * 0.16), (0.7 - 0.12 * (i % 2), 0.01, 0.025))
+with item((1.45, D / 2 - T, Zf)):
+    box(g1, 'wood2', (1.45, D / 2 - T - 0.05, 1.95), (1.4, 0.04, 0.9))
+    box(g1, 'night', (1.45, D / 2 - T - 0.075, 1.95), (1.28, 0.03, 0.78))
+    for i in range(4):
+        box(g1, 'paper', (1.3, D / 2 - T - 0.095, 2.2 - i * 0.16), (0.7 - 0.12 * (i % 2), 0.01, 0.025))
 # 둥근 탁자 + 의자 + 잔
 def table(g, x, y, z, r=0.36):
-    cyl(g, 'plank', (x, y, z + 0.74), r, 0.05, seg=16)
-    cyl(g, 'beam', (x, y, z + 0.735), r + 0.012, 0.025, seg=16)                     # 디테일(2026-12-01): 상판 테두리
-    cyl(g, 'beam', (x, y, z + 0.37), 0.05, 0.72, seg=8)
-    cyl(g, 'beam', (x, y, z + 0.03), 0.22, 0.05, seg=10)
-    for a in range(3):                                                             # 세 발
-        aa = a * 2 * math.pi / 3
-        box(g, 'beam', (x + 0.14 * math.cos(aa), y + 0.14 * math.sin(aa), z + 0.02), (0.26, 0.04, 0.04), rot=(0, 0, aa))
+    with item((x, y, z)):
+        cyl(g, 'plank', (x, y, z + 0.74), r, 0.05, seg=16)
+        cyl(g, 'beam', (x, y, z + 0.735), r + 0.012, 0.025, seg=16)                     # 디테일(2026-12-01): 상판 테두리
+        cyl(g, 'beam', (x, y, z + 0.37), 0.05, 0.72, seg=8)
+        cyl(g, 'beam', (x, y, z + 0.03), 0.22, 0.05, seg=10)
+        for a in range(3):                                                             # 세 발
+            aa = a * 2 * math.pi / 3
+            box(g, 'beam', (x + 0.14 * math.cos(aa), y + 0.14 * math.sin(aa), z + 0.02), (0.26, 0.04, 0.04), rot=(0, 0, aa))
 def cup(g, x, y, z, col='cream'):
     """받침 접시 + 잔 + 손잡이 + 커피(2026-12-01 디테일)"""
-    cyl(g, col, (x, y, z + 0.006), 0.085, 0.012, seg=12)
-    cyl(g, col, (x, y, z + 0.055), 0.058, 0.09, r2=0.05, seg=12)
-    box(g, col, (x + 0.075, y, z + 0.06), (0.03, 0.012, 0.05))
-    cyl(g, 'coffee', (x, y, z + 0.098), 0.05, 0.005, seg=12)
+    with item((x, y, z)):
+        cyl(g, col, (x, y, z + 0.006), 0.085, 0.012, seg=12)
+        cyl(g, col, (x, y, z + 0.055), 0.058, 0.09, r2=0.05, seg=12)
+        box(g, col, (x + 0.075, y, z + 0.06), (0.03, 0.012, 0.05))
+        cyl(g, 'coffee', (x, y, z + 0.098), 0.05, 0.005, seg=12)
 for (x, y, ns) in [(-1.5, -1.3, True), (-0.6, -0.2, False), (-1.0, 1.2, False)]:   # 서쪽 벽은 계단 자리: 탁자를 안쪽으로, 첫 탁자 의자는 앞뒤로
-    table(g1, x, y, Zf)
-    if ns:
-        chair(g1, x, y - 0.6, Zf, 0.0, 'plank2')
-        chair(g1, x, y + 0.6, Zf, math.pi, 'plank2')
-    else:
-        chair(g1, x - 0.6, y, Zf, math.pi / 2, 'plank2')
-        chair(g1, x + 0.6, y, Zf, -math.pi / 2, 'plank2')
-    cup(g1, x + 0.12, y, Zf + 0.765)
-    cyl(g1, 'jar', (x - 0.15, y + 0.08, Zf + 0.82), 0.03, 0.1, r2=0.02, seg=8)       # 작은 꽃병
-    sphere(g1, 'red' if x < -1 else 'sage', (x - 0.15, y + 0.08, Zf + 0.9), 0.035, seg=8)
+    with item((x, y, Zf)):
+        table(g1, x, y, Zf)
+        if ns:
+            chair(g1, x, y - 0.6, Zf, 0.0, 'plank2')
+            chair(g1, x, y + 0.6, Zf, math.pi, 'plank2')
+        else:
+            chair(g1, x - 0.6, y, Zf, math.pi / 2, 'plank2')
+            chair(g1, x + 0.6, y, Zf, -math.pi / 2, 'plank2')
+        cup(g1, x + 0.12, y, Zf + 0.765)
+        cyl(g1, 'jar', (x - 0.15, y + 0.08, Zf + 0.82), 0.03, 0.1, r2=0.02, seg=8)       # 작은 꽃병
+        sphere(g1, 'red' if x < -1 else 'sage', (x - 0.15, y + 0.08, Zf + 0.9), 0.035, seg=8)
 # 펜던트 등
 for x in (1.2, 2.0):
-    cyl(g1, 'dark', (x, 0.95, H1 - 0.3), 0.01, 0.6, seg=4)
-    cyl(g1, 'wood2', (x, 0.95, H1 - 0.62), 0.04, 0.12, r2=0.16, seg=10)
-    sphere(g1, 'glowbulb', (x, 0.95, H1 - 0.72), 0.07, seg=8)
+    with item((x, 0.95, H1)):
+        cyl(g1, 'dark', (x, 0.95, H1 - 0.3), 0.01, 0.6, seg=4)
+        cyl(g1, 'wood2', (x, 0.95, H1 - 0.62), 0.04, 0.12, r2=0.16, seg=10)
+        sphere(g1, 'glowbulb', (x, 0.95, H1 - 0.72), 0.07, seg=8)
 # 난로 (오른쪽 앞 구석)
-box(g1, 'dark', (2.4, -1.8, Zf + 0.4), (0.6, 0.5, 0.8))
-box(g1, 'glow', (2.4, -2.06, Zf + 0.35), (0.3, 0.02, 0.22))
-cyl(g1, 'dark', (2.4, -1.8, (Zf + 0.8 + H1) / 2), 0.08, H1 - 0.8 - Zf, seg=8)
-cyl(g1, 'brass', (2.35, -1.75, Zf + 0.9), 0.1, 0.16, r2=0.06, seg=10)
+with item((W / 2 - T, -D / 2 + T, Zf)):
+    box(g1, 'dark', (2.4, -1.8, Zf + 0.4), (0.6, 0.5, 0.8))
+    box(g1, 'glow', (2.4, -2.06, Zf + 0.35), (0.3, 0.02, 0.22))
+    _zt = H1 * S - (S - 1) * Zf                                                           # 연통은 키운 천장까지
+    cyl(g1, 'dark', (2.4, -1.8, (Zf + 0.8 + _zt) / 2), 0.08, _zt - 0.8 - Zf, seg=8)
+    cyl(g1, 'brass', (2.35, -1.75, Zf + 0.9), 0.1, 0.16, r2=0.06, seg=10)
 anchor('cafe', (-1.3, -0.4, 1.2))
 anchor('counter', (1.9, 0.6, 1.5))
 anchor('board', (1.45, D / 2 - 0.4, 2.2))
 
 # 바깥 (땅 위): 벤치, 화분, 장작
 gx = group('outside', 0)
-box(gx, 'dark', (-1.4, -D / 2 - 0.55, 0.42), (1.3, 0.36, 0.06))
-for dxx in (-0.55, 0.55):
-    box(gx, 'dark', (-1.4 + dxx, -D / 2 - 0.55, 0.2), (0.06, 0.3, 0.4))
+with item((-1.4, -D / 2, 0.0)):
+    box(gx, 'dark', (-1.4, -D / 2 - 0.55, 0.42), (1.3, 0.36, 0.06))
+    for dxx in (-0.55, 0.55):
+        box(gx, 'dark', (-1.4 + dxx, -D / 2 - 0.55, 0.2), (0.06, 0.3, 0.4))
 for (x, y, s) in [(-W / 2 - 0.45, -D / 2 - 0.35, 1.0), (-W / 2 - 0.2, -D / 2 - 0.8, 0.75),
                   (W / 2 + 0.45, -D / 2 - 0.35, 0.9), (W / 2 + 0.4, D / 2 + 0.3, 1.0),
                   (0.0, -D / 2 - 0.4, 0.6)]:   # 서쪽 뒤(-W/2-0.4, D/2+0.2) 화분은 돌계단 입구를 막아 뺐다(두호 2026-11-27)
-    cyl(gx, 'pot', (x, y, 0.18 * s), 0.18 * s, 0.36 * s, r2=0.14 * s, seg=10)
-    leaf_cards(gx, (x, y, 0.52 * s), 0.27 * s, int(70 * s) + 16, seed=int(x * 3 + y * 17 + 7), size=0.14 * s, scale=(1, 1, 1.25))   # 화분 관목도 잎 카드
-for row in range(3):
-    for i in range(5 - row):
-        y = -D / 2 + 0.4 + i * 0.27 + row * 0.135
-        cyl(gx, 'log' if (i + row) % 2 else 'log2', (W / 2 + 0.38, y, 0.13 + row * 0.23), 0.13, 0.6, axis='X', seg=8)
+    with item((x, y, 0.0)):
+        cyl(gx, 'pot', (x, y, 0.18 * s), 0.18 * s, 0.36 * s, r2=0.14 * s, seg=10)
+        leaf_cards(gx, (x, y, 0.52 * s), 0.27 * s, int(70 * s) + 16, seed=int(x * 3 + y * 17 + 7), size=0.14 * s, scale=(1, 1, 1.25))   # 화분 관목도 잎 카드
+with item((W / 2, -D / 2, 0.0)):
+    for row in range(3):
+        for i in range(5 - row):
+            y = -D / 2 + 0.4 + i * 0.27 + row * 0.135
+            r_ = 0.12 + 0.012 * ((i * 7 + row * 3) % 3)
+            cyl(gx, 'log' if (i + row) % 2 else 'log2', (W / 2 + 0.38, y, 0.13 + row * 0.23), r_, 0.6, axis='X', seg=12)
+            for ex_ in (W / 2 + 0.38 - 0.302, W / 2 + 0.38 + 0.302):                                  # 장작 마구리(2026-12-15)
+                cyl(gx, 'logend', (ex_, y, 0.13 + row * 0.23), r_ * 0.92, 0.01, axis='X', seg=12)
 
 # ---- 동네 터 소품 (floor 0) ----
 # 말뚝 울타리: 터 가장자리 안쪽 0.6 m, 남쪽 길 자리는 비운다
@@ -751,22 +920,25 @@ def fence(p0, p1, gap=0.6):
     for i in range(n + 1):
         t = i / n
         x, y = p0[0] + (p1[0] - p0[0]) * t, p0[1] + (p1[1] - p0[1]) * t
-        box(gx, 'rule', (x, y, 0.38), (0.08, 0.08, 0.76))
+        with item((x, y, 0.0)):                                          # 말뚝은 사람 키 그대로, 자리만 S 배
+            box(gx, 'rule', (x, y, 0.38), (0.08, 0.08, 0.76))
     mx, my = (p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2
     along = math.atan2(p1[1] - p0[1], p1[0] - p0[0])
-    for z in (0.25, 0.55):
-        box(gx, 'rule', (mx, my, z), (math.dist(p0, p1), 0.05, 0.07), rot=(0, 0, along))
+    with item((mx, my, 0.0)):
+        for z in (0.25, 0.55):
+            box(gx, 'rule', (mx, my, z), (math.dist(p0, p1) * S, 0.05, 0.07), rot=(0, 0, along))
 fence((-FX, -FY), (-0.2, -FY)); fence((1.8, -FY), (FX, -FY))      # 남쪽 (길 자리 비움)
 fence((-FX, FY), (FX, FY))                                          # 북쪽
 fence((-FX, -FY), (-FX, FY)); fence((FX, -FY), (FX, FY))            # 동·서
 # 나무: 둥근 잎 + 기둥, 울타리 안팎에
 for (x, y, s) in [(-6.5, -4.5, 1.6), (-7.0, 3.5, 1.9), (6.8, 4.5, 1.7), (7.2, -3.8, 1.4), (-3.5, 6.0, 1.5), (4.0, 6.3, 1.8),
                   (-8.3, -0.5, 1.3), (8.4, 0.8, 1.5), (-5.5, -6.5, 1.2), (5.8, -6.4, 1.6)]:
-    cyl(gx, 'bark', (x, y, 0.5 * s), 0.11 * s, 1.0 * s, r2=0.085 * s, seg=10)                         # 기둥: 나무껍질 사진, 위로 가늘게
-    for k, (bx, by, bz) in enumerate(((0.22, 0.1, 0.9), (-0.18, -0.2, 1.0), (0.05, 0.28, 1.1))):                 # 가지 셋
-        cyl(gx, 'bark', (x + bx * s * 0.5, y + by * s * 0.5, bz * s), 0.035 * s, 0.5 * s, rot=(by * 1.2, -bx * 1.2, 0), seg=6)
-    leaf_cards(gx, (x, y, 1.3 * s), 0.72 * s, int(170 * s), seed=int(x * 7 + y * 13), size=0.27 * math.sqrt(s), scale=(1, 1, 1.12))
-    leaf_cards(gx, (x + 0.28 * s, y - 0.22 * s, 1.58 * s), 0.42 * s, int(70 * s), seed=int(x * 11 + y * 5 + 1), size=0.24 * math.sqrt(s), scale=(1, 1, 1.0))
+    with item((x, y, 0.0)):
+        cyl(gx, 'bark', (x, y, 0.5 * s), 0.11 * s, 1.0 * s, r2=0.085 * s, seg=10)                         # 기둥: 나무껍질 사진, 위로 가늘게
+        for k, (bx, by, bz) in enumerate(((0.22, 0.1, 0.9), (-0.18, -0.2, 1.0), (0.05, 0.28, 1.1))):                 # 가지 셋
+            cyl(gx, 'bark', (x + bx * s * 0.5, y + by * s * 0.5, bz * s), 0.035 * s, 0.5 * s, rot=(by * 1.2, -bx * 1.2, 0), seg=6)
+        leaf_cards(gx, (x, y, 1.3 * s), 0.72 * s, int(170 * s), seed=int(x * 7 + y * 13), size=0.27 * math.sqrt(s), scale=(1, 1, 1.12))
+        leaf_cards(gx, (x + 0.28 * s, y - 0.22 * s, 1.58 * s), 0.42 * s, int(70 * s), seed=int(x * 11 + y * 5 + 1), size=0.24 * math.sqrt(s), scale=(1, 1, 1.0))
 # 현관 포치 지붕 (2026-11-24): 기둥 둘 + 바깥으로 기운 작은 지붕. building.js OBST[1] 의 기둥 자리와 같아야 한다
 PX0, PX1, PY = 0.1, 1.5, -D / 2 - 1.0
 for px in (PX0, PX1):
@@ -782,78 +954,86 @@ for k in range(4):
 box(gx, 'wood2', ((PX0 + PX1) / 2, PY - 0.68, 2.58 - 0.73 * math.tan(pang)), (PX1 - PX0 + 0.54, 0.06, 0.16), rot=(pang, 0, 0))   # 앞 테두리 판
 sphere(gx, 'glowbulb', ((PX0 + PX1) / 2, PY + 0.4, 2.25), 0.07, seg=8)                               # 현관 등
 # 가로등 (길 옆) 과 우편함 (울타리 문 옆)
-cyl(gx, 'dark', (1.7, -D / 2 - 2.6, 1.2), 0.05, 2.4, seg=6)
-box(gx, 'dark', (1.7, -D / 2 - 2.6, 2.45), (0.3, 0.3, 0.3))
-box(gx, 'glow', (1.7, -D / 2 - 2.6, 2.42), (0.22, 0.22, 0.22))
-cyl(gx, 'wood2', (2.1, -FY + 0.25, 0.45), 0.04, 0.9, seg=6)
-box(gx, 'red', (2.1, -FY + 0.25, 1.0), (0.22, 0.4, 0.24))
+with item((1.7, -D / 2 - 2.6, 0.0)):
+    cyl(gx, 'dark', (1.7, -D / 2 - 2.6, 1.2), 0.05, 2.4, seg=6)
+    box(gx, 'dark', (1.7, -D / 2 - 2.6, 2.45), (0.3, 0.3, 0.3))
+    box(gx, 'glow', (1.7, -D / 2 - 2.6, 2.42), (0.22, 0.22, 0.22))
+with item((2.1, -FY + 0.25, 0.0)):
+    cyl(gx, 'wood2', (2.1, -FY + 0.25, 0.45), 0.04, 0.9, seg=6)
+    box(gx, 'red', (2.1, -FY + 0.25, 1.0), (0.22, 0.4, 0.24))
 # (서쪽 뒤에 있던 작은 연못과 돌 테두리는 돌계단 입구 옆에서 걷기를 막아 뺐다 — 두호 2026-11-27 '캠프파이어 공간'. building.js 의 연못 충돌도 함께 지움)
 
 # ---------------------------------------------------------------- 2층 갤러리 소품 (화실 왼쪽 · 공방 오른쪽)
 g2 = group('f2_props', 2)
 Zf2 = Z2
 # 칸막이 (뒤쪽 절반, 문 하나)
-box(g2, 'plaster', (0.3, 1.35, Zf2 + H2 / 2), (0.1, 2.3, H2))
+box(g2, 'plaster', (0.3, 1.27, Zf2 + H2 / 2), (0.1, 2.14, H2))     # 북쪽 끝은 벽 안쪽 회벽까지만(바깥 널 틈으로 비치지 않게)
 box(g2, 'beam', (0.3, 0.15, Zf2 + H2 / 2), (0.16, 0.16, H2))
 # 화실: 이젤 + 그림, 의자, 보조탁자, 기댄 캔버스, 왼쪽 벽 긴 두루마리(연표)
 ex, ey = -1.5, -0.4
-for a in (-0.25, 0.25):
-    box(g2, 'plank', (ex + a, ey, Zf2 + 0.8), (0.05, 0.05, 1.6), rot=(0.12, a * 0.3, 0))
-box(g2, 'plank', (ex, ey + 0.2, Zf2 + 0.75), (0.05, 0.05, 1.5), rot=(-0.3, 0, 0))
-box(g2, 'cream', (ex, ey - 0.06, Zf2 + 1.25), (0.8, 0.04, 0.6), rot=(0.12, 0, 0))
-box(g2, 'sage', (ex - 0.1, ey - 0.085, Zf2 + 1.2), (0.45, 0.01, 0.25), rot=(0.12, 0, 0))
-box(g2, 'plank', (ex, ey - 0.04, Zf2 + 0.92), (0.9, 0.12, 0.04))
-cyl(g2, 'plank2', (ex + 0.1, ey - 0.8, Zf2 + 0.3), 0.18, 0.04, seg=12)
-cyl(g2, 'beam', (ex + 0.1, ey - 0.8, Zf2 + 0.15), 0.04, 0.3, seg=6)
-box(g2, 'plank2', (-0.6, -1.3, Zf2 + 0.35), (0.6, 0.45, 0.04))
-for i in range(4):
-    box(g2, 'wood2', (-0.6 + (i - 1.5) * 0.12, -1.3, Zf2 + 0.18), (0.03, 0.4, 0.34))
-for i, c in enumerate(['jar', 'night', 'jar']):
-    cyl(g2, c, (-0.75 + i * 0.13, -1.3, Zf2 + 0.43), 0.045, 0.12, seg=8)
-cyl(g2, 'jar', (-0.45, -1.2, Zf2 + 0.45), 0.06, 0.16, seg=8)
-for i in range(3):   # 기댄 캔버스 — 남쪽 벽 (서쪽 벽은 계단 자리)
-    box(g2, 'cream' if i % 2 else 'paper', (-1.2, -D / 2 + T + 0.12 + i * 0.12, Zf2 + 0.45), (0.6 - i * 0.08, 0.04, 0.8 - i * 0.12), rot=(0.15, 0, 0))
+with item((ex, ey, Zf2)):
+    for a in (-0.25, 0.25):
+        box(g2, 'plank', (ex + a, ey, Zf2 + 0.8), (0.05, 0.05, 1.6), rot=(0.12, a * 0.3, 0))
+    box(g2, 'plank', (ex, ey + 0.2, Zf2 + 0.75), (0.05, 0.05, 1.5), rot=(-0.3, 0, 0))
+    box(g2, 'cream', (ex, ey - 0.06, Zf2 + 1.25), (0.8, 0.04, 0.6), rot=(0.12, 0, 0))
+    box(g2, 'sage', (ex - 0.1, ey - 0.085, Zf2 + 1.2), (0.45, 0.01, 0.25), rot=(0.12, 0, 0))
+    box(g2, 'plank', (ex, ey - 0.04, Zf2 + 0.92), (0.9, 0.12, 0.04))
+    cyl(g2, 'plank2', (ex + 0.1, ey - 0.8, Zf2 + 0.3), 0.18, 0.04, seg=12)
+    cyl(g2, 'beam', (ex + 0.1, ey - 0.8, Zf2 + 0.15), 0.04, 0.3, seg=6)
+    box(g2, 'plank2', (-0.6, -1.3, Zf2 + 0.35), (0.6, 0.45, 0.04))
+    for i in range(4):
+        box(g2, 'wood2', (-0.6 + (i - 1.5) * 0.12, -1.3, Zf2 + 0.18), (0.03, 0.4, 0.34))
+    for i, c in enumerate(['jar', 'night', 'jar']):
+        cyl(g2, c, (-0.75 + i * 0.13, -1.3, Zf2 + 0.43), 0.045, 0.12, seg=8)
+    cyl(g2, 'jar', (-0.45, -1.2, Zf2 + 0.45), 0.06, 0.16, seg=8)
+with item((-1.2, -D / 2 + T, Zf2)):
+    for i in range(3):   # 기댄 캔버스 — 남쪽 벽 (서쪽 벽은 계단 자리)
+        box(g2, 'cream' if i % 2 else 'paper', (-1.2, -D / 2 + T + 0.12 + i * 0.12, Zf2 + 0.45), (0.6 - i * 0.08, 0.04, 0.8 - i * 0.12), rot=(0.15, 0, 0))
 # 긴 두루마리 연표 (화실 뒷벽 안쪽 — 서쪽 벽은 계단 자리)
-yw = D / 2 - T - 0.06
-box(g2, 'paper', (-1.3, yw, Zf2 + 1.55), (2.6, 0.02, 0.62))
-for i in range(7):
-    box(g2, 'rule' if i % 2 else 'sage', (-2.35 + i * 0.35, yw - 0.01, Zf2 + 1.55), (0.22, 0.01, 0.05 + 0.04 * (i % 3)))
-for z in (Zf2 + 1.87, Zf2 + 1.23):
-    cyl(g2, 'beam', (-1.3, yw - 0.02, z), 0.03, 2.75, axis='X', seg=6)
+with item((-1.3, D / 2 - T, Zf2)):
+    yw = D / 2 - T - 0.06
+    box(g2, 'paper', (-1.3, yw, Zf2 + 1.55), (2.6, 0.02, 0.62))
+    for i in range(7):
+        box(g2, 'rule' if i % 2 else 'sage', (-2.35 + i * 0.35, yw - 0.01, Zf2 + 1.55), (0.22, 0.01, 0.05 + 0.04 * (i % 3)))
+    for z in (Zf2 + 1.87, Zf2 + 1.23):
+        cyl(g2, 'beam', (-1.3, yw - 0.02, z), 0.03, 2.75, axis='X', seg=6)
 # 공방: 작업대 + 서랍, 타공판 + 공구, 스탠드, 상자
-bx, by = 1.75, D / 2 - T - 0.45
-box(g2, 'plank', (bx, by, Zf2 + 0.9), (1.9, 0.75, 0.08))
-box(g2, 'beam', (bx + 0.55, by, Zf2 + 0.45), (0.7, 0.68, 0.86))
-for k in range(3):
-    box(g2, 'plank2', (bx + 0.55, by - 0.35, Zf2 + 0.2 + k * 0.27), (0.6, 0.02, 0.2))
-for dxx in (-0.85,):
-    for dyy in (-0.3, 0.3):
-        box(g2, 'beam', (bx + dxx, by + dyy, Zf2 + 0.45), (0.08, 0.08, 0.86))
-box(g2, 'rule', (bx, D / 2 - T - 0.05, Zf2 + 1.7), (1.7, 0.03, 0.9))
-for i in range(7):
-    box(g2, 'dark', (bx - 0.7 + i * 0.23, D / 2 - T - 0.08, Zf2 + 1.72 + 0.1 * (i % 2)), (0.04, 0.02, 0.35 + 0.1 * (i % 3)))
-cyl(g2, 'dark', (bx - 0.6, by + 0.15, Zf2 + 1.15), 0.015, 0.45, rot=(0.4, 0, 0), seg=6)
-cyl(g2, 'sage', (bx - 0.6, by - 0.05, Zf2 + 1.35), 0.06, 0.14, r2=0.13, rot=(2.4, 0, 0), seg=10)
-box(g2, 'paper', (bx - 0.1, by - 0.1, Zf2 + 0.95), (0.5, 0.35, 0.02), rot=(0, 0, 0.1))
-box(g2, 'plank2', (2.4, -0.2, Zf2 + 0.2), (0.5, 0.4, 0.4))
+with item((1.75, D / 2 - T, Zf2)):
+    bx, by = 1.75, D / 2 - T - 0.45
+    box(g2, 'plank', (bx, by, Zf2 + 0.9), (1.9, 0.75, 0.08))
+    box(g2, 'beam', (bx + 0.55, by, Zf2 + 0.45), (0.7, 0.68, 0.86))
+    for k in range(3):
+        box(g2, 'plank2', (bx + 0.55, by - 0.35, Zf2 + 0.2 + k * 0.27), (0.6, 0.02, 0.2))
+    for dxx in (-0.85,):
+        for dyy in (-0.3, 0.3):
+            box(g2, 'beam', (bx + dxx, by + dyy, Zf2 + 0.45), (0.08, 0.08, 0.86))
+    box(g2, 'rule', (bx, D / 2 - T - 0.05, Zf2 + 1.7), (1.7, 0.03, 0.9))
+    for i in range(7):
+        box(g2, 'dark', (bx - 0.7 + i * 0.23, D / 2 - T - 0.08, Zf2 + 1.72 + 0.1 * (i % 2)), (0.04, 0.02, 0.35 + 0.1 * (i % 3)))
+    cyl(g2, 'dark', (bx - 0.6, by + 0.15, Zf2 + 1.15), 0.015, 0.45, rot=(0.4, 0, 0), seg=6)
+    cyl(g2, 'sage', (bx - 0.6, by - 0.05, Zf2 + 1.35), 0.06, 0.14, r2=0.13, rot=(2.4, 0, 0), seg=10)
+    box(g2, 'paper', (bx - 0.1, by - 0.1, Zf2 + 0.95), (0.5, 0.35, 0.02), rot=(0, 0, 0.1))
+with item((2.4, -0.2, Zf2)):
+    box(g2, 'plank2', (2.4, -0.2, Zf2 + 0.2), (0.5, 0.4, 0.4))
 # 작업 노트 책상 (가운데 앞)
-box(g2, 'plank', (1.4, -1.1, Zf2 + 0.74), (1.1, 0.6, 0.06))
-for dxx in (-0.48, 0.48):
-    for dyy in (-0.24, 0.24):
-        box(g2, 'beam', (1.4 + dxx, -1.1 + dyy, Zf2 + 0.36), (0.06, 0.06, 0.72))
-box(g2, 'cream', (1.35, -1.1, Zf2 + 0.785), (0.5, 0.34, 0.03))
-box(g2, 'rule', (1.35, -1.1, Zf2 + 0.802), (0.01, 0.34, 0.005))
-for j in range(3):                                                                    # 디테일(2026-12-01): 책 더미, 연필꽂이, 탁상 스탠드
-    box(g2, ['night', 'sage', 'red'][j], (1.8, -1.0 + 0.01 * j, Zf2 + 0.79 + j * 0.035), (0.22 - 0.02 * j, 0.3, 0.035))
-cyl(g2, 'jar', (1.05, -0.95, Zf2 + 0.82), 0.035, 0.1, seg=8)
-for j in range(3):
-    cyl(g2, 'dark', (1.04 + 0.015 * j, -0.96 + 0.012 * j, Zf2 + 0.93), 0.004, 0.16, rot=(0.1 * j, 0.05, 0), seg=4)
-cyl(g2, 'brass', (1.85, -1.3, Zf2 + 0.78), 0.07, 0.02, seg=10)
-cyl(g2, 'brass', (1.85, -1.3, Zf2 + 0.98), 0.01, 0.4, seg=6)
-cyl(g2, 'sage', (1.8, -1.25, Zf2 + 1.2), 0.04, 0.14, r2=0.11, rot=(0.5, -0.3, 0), seg=10)
-sphere(g2, 'glowbulb', (1.78, -1.22, Zf2 + 1.16), 0.03, seg=8)
-cyl(g2, 'plank2', (1.4, -1.65, Zf2 + 0.45), 0.17, 0.04, seg=12)
-cyl(g2, 'beam', (1.4, -1.65, Zf2 + 0.22), 0.04, 0.44, seg=6)
+with item((1.4, -1.1, Zf2)):
+    box(g2, 'plank', (1.4, -1.1, Zf2 + 0.74), (1.1, 0.6, 0.06))
+    for dxx in (-0.48, 0.48):
+        for dyy in (-0.24, 0.24):
+            box(g2, 'beam', (1.4 + dxx, -1.1 + dyy, Zf2 + 0.36), (0.06, 0.06, 0.72))
+    box(g2, 'cream', (1.35, -1.1, Zf2 + 0.785), (0.5, 0.34, 0.03))
+    box(g2, 'rule', (1.35, -1.1, Zf2 + 0.802), (0.01, 0.34, 0.005))
+    for j in range(3):                                                                    # 디테일(2026-12-01): 책 더미, 연필꽂이, 탁상 스탠드
+        box(g2, ['night', 'sage', 'red'][j], (1.8, -1.0 + 0.01 * j, Zf2 + 0.79 + j * 0.035), (0.22 - 0.02 * j, 0.3, 0.035))
+    cyl(g2, 'jar', (1.05, -0.95, Zf2 + 0.82), 0.035, 0.1, seg=8)
+    for j in range(3):
+        cyl(g2, 'dark', (1.04 + 0.015 * j, -0.96 + 0.012 * j, Zf2 + 0.93), 0.004, 0.16, rot=(0.1 * j, 0.05, 0), seg=4)
+    cyl(g2, 'brass', (1.85, -1.3, Zf2 + 0.78), 0.07, 0.02, seg=10)
+    cyl(g2, 'brass', (1.85, -1.3, Zf2 + 0.98), 0.01, 0.4, seg=6)
+    cyl(g2, 'sage', (1.8, -1.25, Zf2 + 1.2), 0.04, 0.14, r2=0.11, rot=(0.5, -0.3, 0), seg=10)
+    sphere(g2, 'glowbulb', (1.78, -1.22, Zf2 + 1.16), 0.03, seg=8)
+    cyl(g2, 'plank2', (1.4, -1.65, Zf2 + 0.45), 0.17, 0.04, seg=12)
+    cyl(g2, 'beam', (1.4, -1.65, Zf2 + 0.22), 0.04, 0.44, seg=6)
 anchor('atelier', (-1.3, D / 2 - 0.5, Zf2 + 1.6))
 anchor('shop', (1.8, 1.4, Zf2 + 1.5))
 anchor('desk', (1.4, -1.1, Zf2 + 1.2))
@@ -867,36 +1047,42 @@ for i in range(n_x):
     for j in range(n_y):
         box(g3, 'red' if (i + j) % 2 else 'cream', (rx + (i - n_x / 2 + 0.5) * tsz, ry + (j - n_y / 2 + 0.5) * tsz, Zf3 + 0.01), (tsz, tsz, 0.02))
 # 장난감 로켓
-rkx, rky = rx - 0.2, ry + 0.1
-cyl(g3, 'cream', (rkx, rky, Zf3 + 0.38), 0.13, 0.5, seg=12)
-cyl(g3, 'red', (rkx, rky, Zf3 + 0.75), 0.13, 0.24, r2=0.0, seg=12)
-for a in range(3):
-    ang_ = a * 2 * math.pi / 3
-    box(g3, 'red', (rkx + 0.14 * math.cos(ang_), rky + 0.14 * math.sin(ang_), Zf3 + 0.2), (0.16, 0.03, 0.26), rot=(0, 0, ang_))
-cyl(g3, 'night', (rkx, rky - 0.125, Zf3 + 0.45), 0.05, 0.02, axis='Y', seg=10)
+with item((rx - 0.2, ry + 0.1, Zf3)):
+    rkx, rky = rx - 0.2, ry + 0.1
+    cyl(g3, 'cream', (rkx, rky, Zf3 + 0.38), 0.13, 0.5, seg=12)
+    cyl(g3, 'red', (rkx, rky, Zf3 + 0.75), 0.13, 0.24, r2=0.0, seg=12)
+    for a in range(3):
+        ang_ = a * 2 * math.pi / 3
+        box(g3, 'red', (rkx + 0.14 * math.cos(ang_), rky + 0.14 * math.sin(ang_), Zf3 + 0.2), (0.16, 0.03, 0.26), rot=(0, 0, ang_))
+    cyl(g3, 'night', (rkx, rky - 0.125, Zf3 + 0.45), 0.05, 0.02, axis='Y', seg=10)
 # 블록
-for (bx_, by_, bz_, c) in [(0.25, -0.2, 0, 'sage'), (0.45, -0.25, 0, 'cream'), (0.35, -0.22, 0.2, 'red'), (0.7, 0.05, 0, 'night')]:
-    box(g3, c, (rx + bx_, ry + by_, Zf3 + 0.1 + bz_), (0.18, 0.18, 0.18), rot=(0, 0, bx_))
+with item((rx, ry, Zf3)):
+    for (bx_, by_, bz_, c) in [(0.25, -0.2, 0, 'sage'), (0.45, -0.25, 0, 'cream'), (0.35, -0.22, 0.2, 'red'), (0.7, 0.05, 0, 'night')]:
+        box(g3, c, (rx + bx_, ry + by_, Zf3 + 0.1 + bz_), (0.18, 0.18, 0.18), rot=(0, 0, bx_))
 # 텐트
-bm = bmesh.new()
-bmesh.ops.create_cone(bm, cap_ends=True, segments=4, radius1=0.5, radius2=0.0, depth=1.0)
-bm.transform(Matrix.Translation((XB - 0.75, -1.7, Zf3 + 0.5)) @ Matrix.Rotation(math.pi / 4, 4, 'Z'))
-_obj_from_bm(bm, 'tent', 'paper', g3)
-cyl(g3, 'beam', (XB - 0.75, -1.7, Zf3 + 1.05), 0.02, 0.3, seg=4)
+with item((XB - 0.75, -1.7, Zf3)):
+    bm = bmesh.new()
+    bmesh.ops.create_cone(bm, cap_ends=True, segments=4, radius1=0.5, radius2=0.0, depth=1.0)
+    bm.transform(Matrix.Translation((XB - 0.75, -1.7, Zf3 + 0.5)) @ Matrix.Rotation(math.pi / 4, 4, 'Z'))
+    _obj_from_bm(bm, 'tent', 'paper', g3)
+    cyl(g3, 'beam', (XB - 0.75, -1.7, Zf3 + 1.05), 0.02, 0.3, seg=4)
 # 낮은 책장 (동쪽 무릎벽 앞)
-box(g3, 'beam', (XB - 0.35, 0.0, Zf3 + 0.35), (0.3, 0.9, 0.7))
-for k in range(2):
-    for i in range(6):
-        box(g3, ['red', 'sage', 'night', 'cream', 'rug', 'green'][(i + k) % 6], (XB - 0.38, -0.33 + i * 0.13, Zf3 + 0.2 + k * 0.32), (0.2, 0.09, 0.24 - 0.03 * (i % 2)))
+with item((XB, 0.0, Zf3)):
+    box(g3, 'beam', (XB - 0.35, 0.0, Zf3 + 0.35), (0.3, 0.9, 0.7))
+    for k in range(2):
+        for i in range(6):
+            box(g3, ['red', 'sage', 'night', 'cream', 'rug', 'green'][(i + k) % 6], (XB - 0.38, -0.33 + i * 0.13, Zf3 + 0.2 + k * 0.32), (0.2, 0.09, 0.24 - 0.03 * (i % 2)))
 # 천문대 쪽: 삼각대, 지구본, 별지도
-for a in range(3):
-    ang_ = a * 2 * math.pi / 3
-    box(g3, 'beam', (dx - 0.1 + 0.25 * math.cos(ang_), dy + 0.25 * math.sin(ang_), Zf3 + 0.55), (0.04, 0.04, 1.15),
-        rot=(0.22 * math.sin(ang_), -0.22 * math.cos(ang_), 0))
-box(g3, 'plank2', (XR - 0.5, D / 2 - 0.7, Zf3 + 0.4), (0.5, 0.4, 0.04))
-cyl(g3, 'beam', (XR - 0.5, D / 2 - 0.7, Zf3 + 0.2), 0.04, 0.4, seg=6)
-cyl(g3, 'brass', (XR - 0.5, D / 2 - 0.7, Zf3 + 0.47), 0.06, 0.1, seg=8)
-sphere(g3, 'sage', (XR - 0.5, D / 2 - 0.7, Zf3 + 0.68), 0.17, seg=12)
+with item((dx - 0.1, dy, Zf3)):
+    for a in range(3):
+        ang_ = a * 2 * math.pi / 3
+        box(g3, 'beam', (dx - 0.1 + 0.25 * math.cos(ang_), dy + 0.25 * math.sin(ang_), Zf3 + 0.55), (0.04, 0.04, 1.15),
+            rot=(0.22 * math.sin(ang_), -0.22 * math.cos(ang_), 0))
+with item((XR - 0.5, D / 2 - 0.7, Zf3)):
+    box(g3, 'plank2', (XR - 0.5, D / 2 - 0.7, Zf3 + 0.4), (0.5, 0.4, 0.04))
+    cyl(g3, 'beam', (XR - 0.5, D / 2 - 0.7, Zf3 + 0.2), 0.04, 0.4, seg=6)
+    cyl(g3, 'brass', (XR - 0.5, D / 2 - 0.7, Zf3 + 0.47), 0.06, 0.1, seg=8)
+    sphere(g3, 'sage', (XR - 0.5, D / 2 - 0.7, Zf3 + 0.68), 0.17, seg=12)
 for i, (x, z) in enumerate([(XR - 0.7, ZK + 0.6), (XR + 0.3, ZK + 0.9)]):
     box(g3, 'night', (x, D / 2 - 0.2, z), (0.55, 0.02, 0.42))
     for s in range(5):
@@ -924,8 +1110,8 @@ for name, g in GROUPS.items():
     for k, v in g['props'].items():
         ob[k] = v
     if name == 'door':                 # 원점을 경첩으로 옮겨 사이트가 rotation 만으로 열 수 있게
-        ob.data.transform(Matrix.Translation(-Vector(DOOR_HINGE)))
-        ob.location = DOOR_HINGE
+        ob.data.transform(Matrix.Translation(-Vector(DOOR_HINGE) * S))
+        ob.location = Vector(DOOR_HINGE) * S
     ob.parent = root
 for a in ANCHORS:
     a.parent = root
@@ -1164,15 +1350,16 @@ def bake_lightmap(out_glb):
     sc.render.bake.margin = max(2, LM_SIZE // 512)   # 섬 간격(0.003×크기)의 절반 이하
     sc.render.bake.use_clear = True
     sc.render.bake.use_pass_color = False
-    # 해 (building.js 의 sun.position (-6, 14, 9) → 모델 좌표 (-6, -9, 14))
-    sun_data = bpy.data.lights.new('LM_SUN', 'SUN'); sun_data.energy = 3.0; sun_data.angle = math.radians(8.0)   # 각지름을 키워 창으로 든 해 그림자를 부드럽게(실내 벽의 날카로운 얼룩 방지)
-    sun_data.color = (1.0, 0.94, 0.85)
+    # 해: 노을(2026-12-14 두호 '노을'로 확정). building.js 의 SUN_LOW (-14, 4.4, -6) → 모델 좌표 (x, -z, y) = (-14, 6, 4.4).
+    # 반사광이 주황으로 튀고, 하늘빛은 남보라. 사이트 쪽 하늘·해 색을 바꾸면 여기도 맞춘다
+    sun_data = bpy.data.lights.new('LM_SUN', 'SUN'); sun_data.energy = 3.4; sun_data.angle = math.radians(8.0)   # 각지름을 키워 창으로 든 해 그림자를 부드럽게(실내 벽의 날카로운 얼룩 방지)
+    sun_data.color = (1.0, 0.6, 0.34)
     sun_ob = bpy.data.objects.new('LM_SUN', sun_data); sc.collection.objects.link(sun_ob)
-    sun_ob.rotation_euler = (-Vector((-6, -9, 14))).normalized().to_track_quat('-Z', 'Y').to_euler()
+    sun_ob.rotation_euler = (-Vector((-14, 6, 4.4))).normalized().to_track_quat('-Z', 'Y').to_euler()
     world = bpy.data.worlds.new('LM_WORLD') if sc.world is None else sc.world
     sc.world = world; world.use_nodes = True
     bg = world.node_tree.nodes.get('Background')
-    bg.inputs['Color'].default_value = (0.72, 0.76, 0.86, 1)
+    bg.inputs['Color'].default_value = (0.46, 0.46, 0.78, 1)   # 노을 하늘(남보라 천정 + 복숭아빛 지평선의 평균쯤)
     for o in bpy.data.objects:
         o.select_set(o in objs)
     bpy.context.view_layer.objects.active = objs[0]
@@ -1182,7 +1369,7 @@ def bake_lightmap(out_glb):
     sc.render.bake.use_pass_direct = False; sc.render.bake.use_pass_indirect = True
     bpy.ops.object.bake(type='DIFFUSE')
     # 베이크 2: 하늘만, 직접+반사
-    bg.inputs['Strength'].default_value = 0.85; sun_ob.hide_render = True
+    bg.inputs['Strength'].default_value = 0.7; sun_ob.hide_render = True
     for n in nodes_: n.image = img_sky
     sc.render.bake.use_pass_direct = True; sc.render.bake.use_pass_indirect = True
     bpy.ops.object.bake(type='DIFFUSE')

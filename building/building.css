@@ -47,11 +47,6 @@
 @media(hover:none){.callout.near .txt::after{content:"탭해서 열기"}}
 .zoom button{font:inherit;font-size:16px;line-height:1;width:34px;height:31px;background:transparent;color:var(--ink-2);border:1px solid var(--rule);border-radius:2px;cursor:pointer}
 .zoom button:focus-visible{outline:2px solid var(--mustard);outline-offset:2px}
-/* 그림체 단추(실사 ↔ 노을, 2026-12-13): 조작 안내 줄 오른쪽 끝. 평평한 선, 사이트 토큰만 */
-.bar .look{font:inherit;font-size:13px;line-height:1;padding:7px 10px;background:transparent;color:var(--ink-2);border:1px solid var(--rule);border-radius:2px;cursor:pointer;white-space:nowrap}
-.bar .look[aria-pressed="true"]{color:var(--ink);border-color:var(--ink)}
-.bar .look:focus-visible{outline:2px solid var(--mustard);outline-offset:2px}
-.stage.nowebgl ~ .bar .look,.stage.failed ~ .bar .look{display:none}
 footer.slim{margin:0;padding:8px 0;background:transparent}
 footer.slim .wrap{display:flex;flex-wrap:wrap;gap:6px 16px;line-height:1.6}
 footer.slim a{color:var(--ink-2)}
