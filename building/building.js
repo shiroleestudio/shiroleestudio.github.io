@@ -23,6 +23,7 @@ const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const ROOMS = [
   { id: 'cafe',    floor: 1, name: '찻집 · 커피 레시피',     note: '시로가 커피를 내리는 자리', href: 'coffee/index.html' },
   { id: 'counter', floor: 1, name: '카운터 · 문의',          note: '버그 신고, 제안은 여기로', href: 'support/' },
+  { id: 'register', anchor: 'counter', off: [-2.0, 0, 0], floor: 1, name: '카운터 · 시로의 카운터', note: '90초 찻집 한 판 게임', href: 'works/counter/' },   // 같은 카운터의 서쪽 끝(off 는 세계 좌표 m)
   { id: 'board',   floor: 1, name: '칠판 · 소식',            note: '오늘의 메뉴처럼 새 소식', href: 'news/' },
   { id: 'atelier', floor: 2, name: '화실 · 타임라인',        note: '벽에 길게 걸린 역사 연표', href: 'works/timeline/' },
   { id: 'shop',    floor: 2, name: '공방 · 실험실',          note: '작업대 위의 작은 도구들', href: 'works/#lab' },
@@ -752,14 +753,20 @@ const REACH = { dome: 6.5 };
 function updateNear() {
   let best = null, bd = Infinity;
   for (const r of ROOMS) {
-    const a = anchors[r.id]; if (!a) continue;
-    a.getWorldPosition(wp);
+    if (!roomPos(r, wp)) continue;
     const dy = wp.y - (player.y + eyeH);
     if (r.id !== 'dome' && Math.abs(dy) > 1.6) continue;                          // 다른 층(지하실에서 찻집 등)은 가깝게 재지 않는다
     const d = Math.hypot(wp.x - player.x, dy * 0.6, wp.z - player.z);
     if (d < (REACH[r.id] || 2.8) && d < bd) { bd = d; best = r; }
   }
   if (best !== nearRoom) { nearRoom = best; dirty = true; if (hudOpen) hudOpen.hidden = !best; }
+}
+// 방 자리: 모델의 anchor_<id>(또는 r.anchor) + r.off. 없으면 false
+function roomPos(r, out) {
+  const a = anchors[r.anchor || r.id]; if (!a) return false;
+  a.getWorldPosition(out);
+  if (r.off) { out.x += r.off[0]; out.y += r.off[1]; out.z += r.off[2]; }
+  return out;
 }
 function openNear() { if (nearRoom && !modalOpen()) openRoom(nearRoom); }
 function setHint() {
@@ -925,7 +932,7 @@ function placeLabels() {
   ROOMS.forEach((r, i) => {
     const el = labelEls[i];
     if (r !== nearRoom) { el.hidden = true; el.classList.remove('near'); return; }
-    anchors[r.id].getWorldPosition(v).project(camera);
+    roomPos(r, v).project(camera);
     if (v.z > 1) { el.hidden = true; return; }
     el.hidden = false; el.classList.add('near');
     const sx = (v.x * 0.5 + 0.5) * b.width, sy = (-v.y * 0.5 + 0.5) * b.height;
