@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>시로의 카운터 — 찻집 한 판 게임 · 이시로스튜디오</title>
+  <meta name="description" content="아기토끼 시로의 찻집 카운터에서 90초 동안 손님 주문대로 커피와 차를 내리는 작은 게임.">
+  <link rel="canonical" href="https://shiroleestudio.com/works/counter/">
+  <meta name="theme-color" content="#e2dbc8">
+  <meta property="og:site_name" content="이시로스튜디오">
+  <meta property="og:locale" content="ko_KR">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="시로의 카운터 — 찻집 한 판 게임">
+  <meta property="og:description" content="아기토끼 시로의 찻집 카운터에서 90초 동안 손님 주문대로 커피와 차를 내리는 작은 게임.">
+  <meta property="og:url" content="https://shiroleestudio.com/works/counter/">
+  <meta property="og:image" content="https://shiroleestudio.com/assets/og.png">
+  <link rel="icon" type="image/svg+xml" href="../../assets/shiro.svg">
+  <link rel="icon" type="image/png" sizes="32x32" href="../../assets/favicon-32.png">
+  <link rel="apple-touch-icon" href="../../assets/apple-touch-icon.png">
+  <link rel="stylesheet" href="../../assets/site.css">
+  <link rel="stylesheet" href="counter.css?v=0.23.0">
+</head>
+<body>
+<a class="skip" href="#main">본문으로 건너뛰기</a>
+<header><div class="wrap">
+  <a class="brand serif" href="../../">이시로스튜디오<small>shiroleestudio · 아기토끼 시로</small></a>
+  <nav aria-label="주 메뉴"><a href="../../works/">만드는 것</a><a href="../../coffee/index.html">커피</a><a href="../../tea/">차</a><a href="../../news/">소식</a><a href="../../about/">시로 이야기</a><a href="../../support/">문의</a></nav>
+</div></header>
+<main id="main">
+<div class="wrap doc counter">
+  <p class="crumbs"><a href="../../">처음</a> / <a href="../">만드는 것</a> / 시로의 카운터</p>
+  <h1>시로의 카운터</h1>
+  <p class="updated">찻집 한 판 게임 · 90초 · 기록은 이 기기에만</p>
+  <!-- TODO(character-sheet): 시로·손님 그림은 캐릭터 시트 뒤에. 지금은 글자만 -->
+  <section class="game" id="game" aria-live="polite">
+    <div class="hudline"><span>남은 시간 <b id="time">90</b>초</span><span>매출 <b id="money">0</b>원</span><span>최고 <b id="best">0</b>원</span></div>
+    <ol class="queue" id="queue" aria-label="기다리는 손님"></ol>
+    <div class="cup" id="cup" aria-label="지금 만드는 잔"><span class="cup-label">잔</span><span id="cupItems" class="cup-items">비어 있음</span></div>
+    <div class="pantry" id="pantry" role="group" aria-label="재료"></div>
+    <div class="acts"><button type="button" class="btn" id="dump">버리기 <kbd>⌫</kbd></button><button type="button" class="btn fill" id="serve">내기 <kbd>스페이스</kbd></button></div>
+    <p class="msg" id="msg"></p>
+    <div class="cover" id="cover">
+      <div class="cover-box">
+        <h2 id="coverTitle">오늘의 영업</h2>
+        <p id="coverText">손님 주문대로 재료를 담아 내 주세요. 담는 차례는 상관없어요. 기다리다 지친 손님은 돌아가요. 빨리 낼수록 팁이 붙어요.</p>
+        <button type="button" class="btn fill" id="start">영업 시작</button>
+      </div>
+    </div>
+  </section>
+  <h2>메뉴</h2>
+  <ul class="menu" id="menuList"></ul>
+  <p class="note">게임 속 비율은 놀이용이에요. 실제로 내릴 때는 <a href="../../coffee/index.html">커피 레시피</a>의 원두량 계산기와 <a href="../../tea/">시로의 차</a>를 써 보세요.</p>
+</div>
+</main>
+<footer><div class="wrap">
+  <div><span class="serif foot-brand">이시로스튜디오</span><br>아기토끼 · 커피 · 우주 · 원목<br>© 2026 SHIROLEESTUDIO</div>
+  <ul class="foot-links">
+    <li><a href="../../works/">만드는 것</a></li><li><a href="../../news/">소식</a></li><li><a href="../../about/">시로 이야기</a></li><li><a href="../../support/">자주 묻는 질문·문의</a></li><li><a href="../../privacy/">개인정보처리방침</a></li>
+  </ul>
+  <ul class="foot-links">
+    <li><a href="https://www.youtube.com/@shiroleebunny" rel="noopener">YouTube</a></li><li><a href="https://github.com/shiroleestudio" rel="noopener">GitHub</a></li><li><a href="../../feed.xml">RSS 소식 받기</a></li><li><a href="mailto:shiroleestudio@gmail.com">shiroleestudio@gmail.com</a></li>
+  </ul>
+</div></footer>
+<script src="counter.js?v=0.23.0"></script>
+</body>
+</html>

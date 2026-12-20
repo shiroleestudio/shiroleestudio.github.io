@@ -43,6 +43,18 @@ srv.listen(0, async () => {
     await page.waitForFunction(() => !document.querySelector('.loading') && window.__house, null, { timeout: 90000 });
     await page.waitForTimeout(800);
     console.log(`[${name}] ${w}x${h}`);
+    // 처음 켜면 조작법 창이 뜨고, 떠 있는 동안 걷기 키가 안 먹고, 시작하기로 닫힌다(v0.23.0)
+    const tut = await page.evaluate(() => !document.getElementById('tut').hidden && document.querySelectorAll('#tutList li').length);
+    if (!tut) bad('처음 켰는데 조작법 창이 없음');
+    await page.screenshot({ path: path.join(outDir, `${name}-tutorial.png`), animations: 'disabled', timeout: 60000 });
+    const z0 = await page.evaluate(() => window.__house.player.z);
+    await page.keyboard.down('KeyW'); await page.waitForTimeout(600); await page.keyboard.up('KeyW');
+    if (Math.abs(await page.evaluate(() => window.__house.player.z) - z0) > 0.01) bad('조작법 창이 떠 있는데 걸어짐');
+    await page.click('#tutGo');
+    if (await page.evaluate(() => window.__house.modal)) bad('시작하기를 눌러도 조작법 창이 안 닫힘');
+    // 반투명 단추: 가로 폰은 고정 스틱이 보이고, 나머지는 안 보인다
+    const stickShown = await page.evaluate(() => getComputedStyle(document.getElementById('hudStick')).display !== 'none');
+    if ((name === 'phone-land') !== stickShown) bad(`반투명 스틱 표시가 틀림 (${stickShown})`);
     const st = await page.evaluate(() => {
       const bar = document.querySelector('.bar'), r = bar.getBoundingClientRect();
       const pad = document.getElementById('pad'), sb = document.getElementById('stage').getBoundingClientRect();
@@ -109,6 +121,33 @@ srv.listen(0, async () => {
       if (pz > 9.8) bad(`앞으로 걸어도 움직이지 않음 (z ${pz.toFixed(2)})`);       // 헤드리스는 느려서 거리는 재지 않는다
       const doorOk = await page.evaluate(() => { const H = window.__house; H.teleport(1.2, 0.0, 4.2); return [3.9, 3.68, 3.45, 3.0].every((z) => H.canStand(1.2, z)); });   // 문턱(벽 두께 구간 3.56~3.84)도 지나야 한다
       if (!doorOk) bad('현관 문턱을 지날 수 없음');
+    }
+    if (name === 'pc-wide') {
+      // 방 내용 창: 카운터 앞에서 E → 창 안에 문의 페이지, 그동안 걷기 안 됨, 닫기로 닫힘
+      await page.evaluate(() => { const H = window.__house; H.teleport(2.0 * 1.5, 0.12, -0.2 * 1.5); });
+      await page.waitForTimeout(500);
+      const near = await page.evaluate(() => window.__house.near && window.__house.near.id);
+      await page.evaluate(() => window.__house.openNear());
+      const pop = await page.evaluate(() => ({ open: !document.getElementById('pop').hidden, src: document.getElementById('popFrame').src }));
+      if (!near || !pop.open || !pop.src.includes('/')) bad(`방 내용 창이 안 뜸 (near ${near}, ${JSON.stringify(pop)})`);
+      await page.waitForTimeout(1500);
+      await page.screenshot({ path: path.join(outDir, 'popup.png'), animations: 'disabled', timeout: 60000 });
+      const px0 = await page.evaluate(() => window.__house.player.z);
+      await page.keyboard.down('KeyW'); await page.waitForTimeout(600); await page.keyboard.up('KeyW');
+      if (Math.abs(await page.evaluate(() => window.__house.player.z) - px0) > 0.01) bad('창이 떠 있는데 걸어짐');
+      await page.click('#popClose');
+      if (await page.evaluate(() => window.__house.modal)) bad('닫기를 눌러도 창이 안 닫힘');
+      // 직전 자리: 새로고침하면 같은 자리, 조작법 창은 다시 안 뜬다
+      await page.evaluate(() => { window.__house.teleport(-1.0 * 1.5, 2.9 * 1.5, -1.5 * 1.5, 2.2); });
+      await page.keyboard.down('KeyW'); await page.waitForTimeout(300); await page.keyboard.up('KeyW');
+      await page.waitForTimeout(700);
+      const before = await page.evaluate(() => ({ x: window.__house.player.x, y: window.__house.player.y }));
+      await page.reload();
+      await page.waitForFunction(() => !document.querySelector('.loading') && window.__house, null, { timeout: 90000 });
+      await page.waitForTimeout(500);
+      const after = await page.evaluate(() => ({ x: window.__house.player.x, y: window.__house.player.y, modal: window.__house.modal }));
+      if (Math.abs(after.x - before.x) > 0.3 || Math.abs(after.y - before.y) > 0.3) bad(`새로고침 뒤 자리가 다름 ${JSON.stringify([before, after])}`);
+      if (after.modal) bad('두 번째 접속에도 조작법 창이 뜸');
     }
     if (logs.length) { for (const l of logs) bad(l); }
     await ctx.close();

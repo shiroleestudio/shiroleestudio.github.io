@@ -22,7 +22,7 @@
   <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
   <link rel="alternate" type="application/atom+xml" title="이시로스튜디오 소식" href="feed.xml">
   <link rel="stylesheet" href="assets/site.css">
-  <link rel="stylesheet" href="building/building.css?v=0.22.0">
+  <link rel="stylesheet" href="building/building.css?v=0.23.0">
   <script type="application/ld+json">{"@context": "https://schema.org", "@type": "Organization", "name": "이시로스튜디오", "alternateName": ["shiroleestudio", "아기토끼 시로"], "url": "https://shiroleestudio.com/", "logo": "https://shiroleestudio.com/assets/apple-touch-icon.png", "email": "shiroleestudio@gmail.com", "sameAs": ["https://www.youtube.com/@shiroleebunny", "https://github.com/shiroleestudio"]}</script>
 </head>
 <body class="home-page">
@@ -39,6 +39,27 @@
     <canvas id="scene" aria-label="시로가 사는 3층 오두막. 1인칭으로 걸어 다니며 방에 다가가면 작품 이름이 뜬다. 둘러보기 단추로 돌려 볼 수 있다" role="img"></canvas>
     <div class="labels" id="labels"></div>
     <div class="joy" id="joy" hidden aria-hidden="true"><div class="knob"></div></div>
+    <div class="hud" id="hud">
+      <button class="hud-btn hud-help" id="helpBtn" type="button" aria-label="조작법 보기">?</button>
+      <button class="hud-btn hud-full" id="fullBtn" type="button" hidden>전체 화면</button>
+      <div class="hud-stick" id="hudStick" aria-hidden="true"><div class="base"><div class="knob"></div></div></div>
+      <button class="hud-btn hud-open" id="hudOpen" type="button" hidden>열기</button>
+    </div>
+    <div class="tut" id="tut" role="dialog" aria-modal="true" aria-labelledby="tutTitle" hidden>
+      <div class="tut-box">
+        <h2 id="tutTitle" class="serif">시로의 집 둘러보기</h2>
+        <ul id="tutList"></ul>
+        <p class="tut-way">현관으로 들어가면 1층 찻집, 서쪽 벽 계단으로 2층과 루프탑, 집 서쪽 바깥 돌계단으로 지하실에 가요.</p>
+        <button class="btn fill" id="tutGo" type="button">시작하기</button>
+      </div>
+    </div>
+    <div class="pop" id="pop" role="dialog" aria-modal="true" aria-labelledby="popTitle" hidden>
+      <div class="pop-box">
+        <div class="pop-head"><b id="popTitle" class="serif"></b><a id="popNew" href="./" target="_blank" rel="noopener">새 탭에서 열기</a><button id="popClose" type="button">닫기</button></div>
+        <iframe id="popFrame" title="방 내용"></iframe>
+        <div class="pop-ext" id="popExt" hidden><p id="popNote"></p><a class="btn fill" id="popGo" href="./" target="_blank" rel="noopener">바깥 사이트로 열기</a></div>
+      </div>
+    </div>
     <div class="fallback"><img src="building/house.webp" alt="시로의 집 — 1층 찻집, 2층 화실과 공방, 3층 놀이방과 천문대" width="1200" height="715"><p>이 브라우저에서는 3D 그림을 그릴 수 없어요. 아래 목록에서 골라 주세요.</p></div>
   </div>
   <div class="pad" id="pad" aria-hidden="true">
@@ -52,6 +73,7 @@
       <li><a href="coffee/index.html">찻집 · 커피 레시피</a><small>시로가 커피를 내리는 자리</small></li>
       <li><a href="tea/">찻집 · 시로의 차</a><small>찻잎과 탕별 시간, 탕 타이머</small></li>
       <li><a href="support/">카운터 · 문의</a><small>버그 신고, 제안은 여기로</small></li>
+      <li><a href="works/counter/">카운터 · 시로의 카운터</a><small>90초 찻집 한 판 게임</small></li>
       <li><a href="news/">칠판 · 소식</a><small>오늘의 메뉴처럼 새 소식</small></li>
     </ul>
     <h3>2층 갤러리</h3>
@@ -81,6 +103,6 @@
     if(!ok) document.getElementById('stage').classList.add('nowebgl'); })();
 </script>
 <script type="importmap">{"imports":{"three":"./assets/vendor/three/three.module.min.js"}}</script>
-<script type="module" src="building/building.js?v=0.22.0"></script>
+<script type="module" src="building/building.js?v=0.23.0"></script>
 </body>
 </html>

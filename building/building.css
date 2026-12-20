@@ -93,3 +93,65 @@ footer.slim a{color:var(--ink-2)}
 @media(max-height:520px){.home-page .stage{min-height:200px}.home-page header .wrap{padding:6px 0}}   /* 폰 가로: 무대 최소 높이를 낮춰 버튼 줄이 화면 안에 */
 @media(max-width:480px){.callout{padding:3px 5px}.callout b{font-size:12.5px}}
 .loading{position:absolute;inset:auto 0 45% 0;text-align:center;font-size:14px;color:var(--ink-2);margin:0}
+/* ---- 게임 화면 요소(v0.23.0, 두호 2026-12-20 '허브를 웹게임처럼') ---- */
+/* 무대 위 반투명 단추: 조작법(?)·전체 화면은 늘, 고정 스틱·열기 단추는 가로 터치 화면에서만 */
+.hud{position:absolute;inset:0;pointer-events:none}
+.hud-btn{position:absolute;pointer-events:auto;font:inherit;font-size:13px;line-height:1;color:var(--ink);background:color-mix(in srgb,var(--paper) 55%,transparent);border:1px solid color-mix(in srgb,var(--ink) 35%,transparent);border-radius:18px;padding:8px 12px;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+.hud-btn[hidden]{display:none}
+.hud-btn:focus-visible{outline:2px solid var(--mustard);outline-offset:2px}
+.hud-help{top:10px;right:10px;width:34px;height:34px;padding:0;font-weight:600}
+.hud-full{top:10px;right:52px;height:34px}
+.hud-open{right:18px;bottom:18px;width:76px;height:76px;padding:0;border-radius:50%;font-size:15px;font-weight:600}
+.hud-stick{display:none;position:absolute;left:18px;bottom:18px;pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.hud-stick .base{position:relative;width:112px;height:112px;border:1px solid color-mix(in srgb,var(--ink) 35%,transparent);border-radius:50%;background:color-mix(in srgb,var(--paper) 35%,transparent)}
+.hud-stick .knob{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;background:var(--ink);opacity:.45}
+.hud-stick.on .knob{opacity:.75}
+.hud-open{display:none}
+@media(orientation:landscape){html.touch .hud-stick{display:block}html.touch .hud-open:not([hidden]){display:block}}
+.stage.nowebgl .hud,.stage.failed .hud{display:none}
+/* 전체 화면(무대만): 테두리 없이 화면 가득 */
+.stage:fullscreen{border:0;outline:0;width:100%;height:100%;aspect-ratio:auto}
+.stage:-webkit-full-screen{border:0;outline:0;width:100%;height:100%}
+/* 처음 켤 때 조작법, 방 내용 창: 게임 화면(무대) 안에만 뜬다(두호 2026-12-20 '전부 게임화면 내에서'). 무대를 덮어 3D 조작과 겹치지 않는다 */
+.tut,.pop{position:absolute;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;padding:10px;background:color-mix(in srgb,var(--ink) 45%,transparent);cursor:auto;touch-action:auto;user-select:text}
+.tut[hidden],.pop[hidden]{display:none}
+.tut-box{width:min(440px,100%);max-height:100%;overflow:auto;box-sizing:border-box;background:var(--paper);color:var(--ink);border:1px solid var(--ink);padding:20px 22px}
+.tut-box h2{font-size:20px;margin:0 0 10px}
+.tut-box ul{margin:0 0 10px;padding:0 0 0 18px;font-size:15px;line-height:1.7}
+.tut-way{font-size:13px;color:var(--ink-2);margin:0 0 14px}
+.tut-box .btn{font:inherit;font-size:15px;cursor:pointer;width:100%;padding:10px;border:1px solid var(--ink)}
+.pop-box{display:flex;flex-direction:column;width:min(960px,100%);height:100%;box-sizing:border-box;background:var(--paper);border:1px solid var(--ink)}
+.pop-head{display:flex;align-items:center;gap:12px;padding:8px 10px 8px 14px;border-bottom:1px solid var(--rule)}
+.pop-head b{flex:1;font-size:16px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pop-head a{font-size:13px;color:var(--ink-2)}
+.pop-head button{font:inherit;font-size:14px;color:var(--paper);background:var(--ink);border:1px solid var(--ink);border-radius:2px;padding:7px 14px;cursor:pointer}
+.pop-head button:focus-visible,.pop-head a:focus-visible{outline:2px solid var(--mustard);outline-offset:2px}
+.pop iframe{flex:1;width:100%;border:0;background:var(--paper)}
+.pop iframe[hidden]{display:none}
+.pop-ext{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px;text-align:center}
+.pop-ext[hidden]{display:none}
+.pop-ext .btn{padding:10px 18px}
+/* 작은 무대(세로 폰 16:10, 가로 폰)에서는 창 여백·글자를 줄인다 */
+@media(max-height:520px),(max-width:600px){.tut,.pop{padding:6px}.tut-box{padding:12px 14px}.tut-box h2{font-size:16px;margin:0 0 6px}.tut-box ul{font-size:13px;line-height:1.55;margin:0 0 6px}.tut-way{font-size:12px;margin:0 0 8px}.tut-box .btn{padding:7px;font-size:14px}.pop-head{padding:4px 6px 4px 10px;gap:8px}.pop-head b{font-size:14px}.pop-head a{font-size:12px}.pop-head button{padding:5px 10px;font-size:13px}}
+html.touch .home-page .stage .tut-box ul{font-size:13px}
+@media(orientation:portrait){html.touch .home-page .tut-way{display:none}}   /* 세로 폰 16:10 무대에 들어가게 */
+/* ---- 게임 속 UI 창(두호 2026-12-20 '너무 네모남, 라운드·더 작게, 시스템상 오브젝트로 게임 내에'): 장면을 가리지 않는 옅은 막 위에 둥근 반투명 패널 ---- */
+.tut,.pop{background:color-mix(in srgb,var(--ink) 16%,transparent);padding:18px}
+.tut-box,.pop-box{border:1px solid color-mix(in srgb,var(--ink) 30%,transparent);border-radius:18px;background:color-mix(in srgb,var(--paper) 92%,transparent);box-shadow:0 10px 30px rgba(20,10,30,.35),0 0 0 4px color-mix(in srgb,var(--paper) 30%,transparent);overflow:hidden}
+.tut-box{width:min(360px,100%);padding:16px 18px;overflow:auto}
+.tut-box h2{font-size:17px;text-align:center}
+.tut-box ul{font-size:14px}
+.tut-box .btn{border-radius:999px}
+.pop-box{width:min(680px,84%);height:82%}
+.pop-head{border-bottom:1px solid color-mix(in srgb,var(--ink) 15%,transparent);padding:6px 8px 6px 16px}
+.pop-head b{font-size:15px}
+.pop-head button{border-radius:999px;padding:6px 14px}
+.pop iframe{background:transparent;border-radius:0 0 17px 17px}
+.pop-ext .btn{border-radius:999px}
+.callout{border-radius:12px}
+@media(max-height:520px),(max-width:600px){.tut,.pop{padding:8px}.pop-box{width:92%;height:90%;border-radius:14px}.tut-box{border-radius:14px;padding:10px 12px}.pop iframe{border-radius:0 0 13px 13px}}
+/* 가로 폰(터치 + 가로): 머리말·꼬리말·안내 줄 없이 게임 화면만 화면 가득(두호 2026-12-20) */
+@media(orientation:landscape){
+  html.touch .home-page>header,html.touch .home-page>footer,html.touch .home-page .bar{display:none}
+  html.touch .home-page .stage{flex:1 1 auto;height:100vh;height:100svh;min-height:0;border:0;outline:0}
+}
