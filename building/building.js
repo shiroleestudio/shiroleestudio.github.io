@@ -12,7 +12,8 @@
 // 캐릭터는 아직 없다. TODO(character-sheet).
 import * as THREE from 'three';
 import { GLTFLoader } from '../assets/vendor/three/addons/loaders/GLTFLoader.js';
-import { createBlackHole, BH } from './blackhole.js?v=0.23.0';   // 지하실 한가운데의 블랙홀 (building.js 와 함께 ?v= 를 올린다)
+import { createBlackHole, BH } from './blackhole.js?v=0.24.0';   // 지하실 한가운데의 블랙홀 (building.js 와 함께 ?v= 를 올린다)
+import { createCounterGame } from './counter-game.js?v=0.24.0';  // 1층 카운터에서 하는 찻집 한 판 게임
 
 const stage = document.getElementById('stage');
 const canvas = document.getElementById('scene');
@@ -23,7 +24,7 @@ const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const ROOMS = [
   { id: 'cafe',    floor: 1, name: '찻집 · 커피 레시피',     note: '시로가 커피를 내리는 자리', href: 'coffee/index.html' },
   { id: 'counter', floor: 1, name: '카운터 · 문의',          note: '버그 신고, 제안은 여기로', href: 'support/' },
-  { id: 'register', anchor: 'counter', off: [-2.0, 0, 0], floor: 1, name: '카운터 · 시로의 카운터', note: '90초 찻집 한 판 게임', href: 'works/counter/' },   // 같은 카운터의 서쪽 끝(off 는 세계 좌표 m)
+  { id: 'register', anchor: 'counter', off: [-1.5, 0, 0], floor: 1, name: '카운터 · 시로의 카운터', note: '90초 찻집 한 판 게임', game: true },   // 같은 카운터의 서쪽 끝 바깥(off 는 세계 좌표 m). 페이지가 아니라 집 안 게임(counter-game.js)
   { id: 'board',   floor: 1, name: '칠판 · 소식',            note: '오늘의 메뉴처럼 새 소식', href: 'news/' },
   { id: 'atelier', floor: 2, name: '화실 · 타임라인',        note: '벽에 길게 걸린 역사 연표', href: 'works/timeline/' },
   { id: 'shop',    floor: 2, name: '공방 · 실험실',          note: '작업대 위의 작은 도구들', href: 'works/#lab' },
@@ -35,7 +36,7 @@ const ROOMS = [
 
 // 링크는 사이트 뿌리 기준 (이 파일은 /building/ 에 있고, 페이지는 / 에 있다)
 const SITE = new URL('../', import.meta.url);
-for (const r of ROOMS) r.href = new URL(r.href, SITE).href;
+for (const r of ROOMS) if (r.href) r.href = new URL(r.href, SITE).href;
 
 const css = (name, fb) => getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fb;
 
@@ -426,8 +427,8 @@ new GLTFLoader().load(new URL('house.glb', import.meta.url).href, (gltf) => {
 const labelEls = ROOMS.map((r) => {
   const a = document.createElement('a');
   a.className = 'callout';
-  a.href = r.href;
-  if (!r.href.startsWith(SITE.href)) a.rel = 'noopener';
+  a.href = r.href || '#';
+  if (r.href && !r.href.startsWith(SITE.href)) a.rel = 'noopener';
   a.innerHTML = `<span class="pin"></span><span class="txt"><b>${r.name}</b><small>${r.note}</small></span>`;
   a.hidden = true;
   a.addEventListener('click', (e) => {                                    // 이름표를 눌러도 페이지를 떠나지 않고 게임 안 창으로(Ctrl·⌘·가운데 클릭은 그대로 새 탭)
@@ -577,6 +578,7 @@ let lastT = performance.now(), lastDraw = 0;
 function frame() {
   const now = performance.now(); const dt = Math.min(0.05, (now - lastT) / 1000); lastT = now;
   if (house) walkStep(dt);
+  if (game && game.active) { game.update(dt, now); dirty = true; }
   if (house && !dirty && !reduceMotion.matches && now - lastDraw > 33) dirty = true;   // 잎·구름이 움직이니 가만히 있어도 30fps 로 다시 그린다
   if (house && dirty) {
     dirty = false; lastDraw = now;
@@ -759,7 +761,9 @@ function updateNear() {
     const d = Math.hypot(wp.x - player.x, dy * 0.6, wp.z - player.z);
     if (d < (REACH[r.id] || 2.8) && d < bd) { bd = d; best = r; }
   }
-  if (best !== nearRoom) { nearRoom = best; dirty = true; if (hudOpen) hudOpen.hidden = !best; }
+  if (game && game.active) best = null;                                         // 게임 중에는 방 이름표를 띄우지 않는다
+  if (best !== nearRoom) { nearRoom = best; dirty = true; }
+  if (hudOpen) { const on = !!best || !!(game && game.active); hudOpen.hidden = !on; hudOpen.textContent = game && game.active ? '잡기' : '열기'; }
 }
 // 방 자리: 모델의 anchor_<id>(또는 r.anchor) + r.off. 없으면 false
 function roomPos(r, out) {
@@ -768,7 +772,7 @@ function roomPos(r, out) {
   if (r.off) { out.x += r.off[0]; out.y += r.off[1]; out.z += r.off[2]; }
   return out;
 }
-function openNear() { if (nearRoom && !modalOpen()) openRoom(nearRoom); }
+function openNear() { if (modalOpen()) return; if (game && game.active) { game.act(); return; } if (nearRoom) openRoom(nearRoom); }
 function setHint() {
   if (!hintEl) return;
   hintEl.textContent = padShown() ? '아래 왼쪽 스틱으로 걷고, 오른쪽 패드를 끌어 둘러봐요. 방에 다가가면 이름이 뜨고, 패드를 톡 치면 열려요'
@@ -793,7 +797,7 @@ const KEYMAP = { KeyW: 'f', ArrowUp: 'f', KeyS: 'b', ArrowDown: 'b', KeyA: 'l', 
 addEventListener('keydown', (e) => {
   if (modalOpen()) { if (e.code === 'Escape') { e.preventDefault(); closeModal(); } return; }   // 창이 떠 있는 동안은 걷기 키를 받지 않는다
   if (e.target.closest('input, textarea, button, a')) return;
-  if (e.code === 'KeyE' || e.code === 'Enter') { openNear(); return; }
+  if (e.code === 'KeyE' || e.code === 'Enter' || (e.code === 'Space' && game && game.active)) { e.preventDefault(); if (!e.repeat) openNear(); return; }
   if (KEYMAP[e.code]) { keys.add(KEYMAP[e.code]); e.preventDefault(); touched(); }
 });
 addEventListener('keyup', (e) => { if (KEYMAP[e.code]) keys.delete(KEYMAP[e.code]); });
@@ -809,7 +813,7 @@ const tutEl = document.getElementById('tut'), popEl = document.getElementById('p
 const hudOpen = document.getElementById('hudOpen'), fullBtn = document.getElementById('fullBtn'), hudStick = document.getElementById('hudStick');
 const store = { get(k) { try { return localStorage.getItem(k); } catch (_) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (_) { /* 사생활 모드 */ } } };
 const seen = () => store.get('hub:tutorial') === '1';
-function modalOpen() { return (tutEl && !tutEl.hidden) || (popEl && !popEl.hidden); }
+function modalOpen() { return (tutEl && !tutEl.hidden) || (popEl && !popEl.hidden) || (game && game.offering); }
 let modalReturn = null;
 function pauseInput() {                                                        // 창이 뜨면 걷던 것·누르던 것을 모두 놓는다
   keys.clear(); joy.f = joy.r = 0; joyId = lookId = padStickId = padLookId = hudStickId = null;
@@ -822,6 +826,7 @@ function pauseInput() {                                                        /
 function closeModal() {
   if (popEl && !popEl.hidden) { popEl.hidden = true; popFrame.src = 'about:blank'; }
   if (tutEl && !tutEl.hidden) { tutEl.hidden = true; store.set('hub:tutorial', '1'); }
+  if (game && game.offering) game.closeOffer();
   touched(); dirty = true;
   if (modalReturn && modalReturn.focus && document.contains(modalReturn)) modalReturn.focus();
 }
@@ -843,6 +848,7 @@ if (tutEl) {
 // 방 내용 창
 const EMBED_CSS = 'body>header,body>footer,.skip,.hub-header,.hub-footer{display:none!important}';   // 창 안에서는 사이트 머리말·꼬리말을 숨긴다(창 머리가 대신한다)
 function openRoom(r) {
+  if (r.game) { pauseInput(); game.offer(); return; }               // 시로의 카운터: 시작 창(게임 화면 안)
   if (!popEl) { location.href = r.href; return; }
   pauseInput();
   const inside = r.href.startsWith(SITE.href);
@@ -869,7 +875,7 @@ if (popEl) {
     } catch (_) { /* 다른 출처 */ }
   });
 }
-if (hudOpen) hudOpen.addEventListener('click', () => { if (nearRoom) openRoom(nearRoom); });
+if (hudOpen) hudOpen.addEventListener('click', () => openNear());
 // 전체 화면: 무대만 화면 가득. 폰은 가로로 돌려 둔다(되는 브라우저만). 아이폰 사파리는 요소 전체 화면이 없어 단추를 숨긴다
 const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
 if (fullBtn && (document.fullscreenEnabled || document.webkitFullscreenEnabled)) {
@@ -908,6 +914,10 @@ if (hudStick) {
   hudStick.addEventListener('pointerup', rel); hudStick.addEventListener('pointercancel', rel);
   hudStick.addEventListener('contextmenu', (e) => e.preventDefault());
 }
+// 시로의 카운터(1층 카운터 게임). 게임 중에도 걷기·둘러보기는 그대로, 열기 입력(E·탭·단추)이 게임 행동이 된다
+const game = createCounterGame({ scene, camera, stage, player, store, touch: TOUCH,
+  onStart() { nearRoom = null; touched(); dirty = true; if (hudOpen) { hudOpen.hidden = false; hudOpen.textContent = '잡기'; } },
+  onStop() { touched(); dirty = true; } });
 // 직전 자리
 let savedAt = 0;
 function savePos(force) {
@@ -924,7 +934,7 @@ function restorePos() {
 }
 addEventListener('pagehide', () => { if (house) savePos(true); });
 // 검토 스크립트(model/check.js)가 쓰는 손잡이. 사이트 기능이 아니다
-window.__house = { get player() { return player; }, get walking() { return true; }, get near() { return nearRoom; }, get blackhole() { return bhOn; }, get bhQ() { return bhQ; }, set bhQ(q) { bhQ = q; bhLock = true; bhResize(); }, get fade() { return fade; }, idle(start, dur) { IDLE.start = start; IDLE.dur = dur; }, teleport(x, y, z, yaw) { player.set(x, y, z); if (yaw !== undefined) wYaw = yaw; touched(); dirty = true; }, canStand, surfaceAt, look(yaw, pitch) { wYaw = yaw; wPitch = pitch; dirty = true; }, get modal() { return modalOpen(); }, openNear, closeModal, showTutorial };
+window.__house = { get player() { return player; }, get walking() { return true; }, get near() { return nearRoom; }, get blackhole() { return bhOn; }, get bhQ() { return bhQ; }, set bhQ(q) { bhQ = q; bhLock = true; bhResize(); }, get fade() { return fade; }, idle(start, dur) { IDLE.start = start; IDLE.dur = dur; }, teleport(x, y, z, yaw) { player.set(x, y, z); if (yaw !== undefined) wYaw = yaw; touched(); dirty = true; }, canStand, surfaceAt, look(yaw, pitch) { wYaw = yaw; wPitch = pitch; dirty = true; }, get modal() { return modalOpen(); }, openNear, closeModal, showTutorial, get game() { return game; } };
 
 // 이름표(메뉴): 가까운 방 하나만, 그 자리 위에 뜬다
 function placeLabels() {
