@@ -112,15 +112,15 @@ footer.slim a{color:var(--ink-2)}
 /* 전체 화면(무대만): 테두리 없이 화면 가득 */
 .stage:fullscreen{border:0;outline:0;width:100%;height:100%;aspect-ratio:auto}
 .stage:-webkit-full-screen{border:0;outline:0;width:100%;height:100%}
-/* 처음 켤 때 조작법, 방 내용 창: 화면 전체를 덮어 아래 3D 조작과 겹치지 않는다(fixed 라 세로 폰의 작은 무대 밖까지) */
-.tut,.pop{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;padding:16px;background:color-mix(in srgb,var(--ink) 45%,transparent);cursor:auto;touch-action:auto;user-select:text}
+/* 처음 켤 때 조작법, 방 내용 창: 게임 화면(무대) 안에만 뜬다(두호 2026-12-20 '전부 게임화면 내에서'). 무대를 덮어 3D 조작과 겹치지 않는다 */
+.tut,.pop{position:absolute;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;padding:10px;background:color-mix(in srgb,var(--ink) 45%,transparent);cursor:auto;touch-action:auto;user-select:text}
 .tut[hidden],.pop[hidden]{display:none}
-.tut-box{width:min(440px,100%);max-height:100%;overflow:auto;background:var(--paper);color:var(--ink);border:1px solid var(--ink);padding:20px 22px}
+.tut-box{width:min(440px,100%);max-height:100%;overflow:auto;box-sizing:border-box;background:var(--paper);color:var(--ink);border:1px solid var(--ink);padding:20px 22px}
 .tut-box h2{font-size:20px;margin:0 0 10px}
 .tut-box ul{margin:0 0 10px;padding:0 0 0 18px;font-size:15px;line-height:1.7}
 .tut-way{font-size:13px;color:var(--ink-2);margin:0 0 14px}
 .tut-box .btn{font:inherit;font-size:15px;cursor:pointer;width:100%;padding:10px;border:1px solid var(--ink)}
-.pop-box{display:flex;flex-direction:column;width:min(960px,100%);height:min(88vh,100%);background:var(--paper);border:1px solid var(--ink)}
+.pop-box{display:flex;flex-direction:column;width:min(960px,100%);height:100%;box-sizing:border-box;background:var(--paper);border:1px solid var(--ink)}
 .pop-head{display:flex;align-items:center;gap:12px;padding:8px 10px 8px 14px;border-bottom:1px solid var(--rule)}
 .pop-head b{flex:1;font-size:16px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pop-head a{font-size:13px;color:var(--ink-2)}
@@ -131,3 +131,7 @@ footer.slim a{color:var(--ink-2)}
 .pop-ext{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px;text-align:center}
 .pop-ext[hidden]{display:none}
 .pop-ext .btn{padding:10px 18px}
+/* 작은 무대(세로 폰 16:10, 가로 폰)에서는 창 여백·글자를 줄인다 */
+@media(max-height:520px),(max-width:600px){.tut,.pop{padding:6px}.tut-box{padding:12px 14px}.tut-box h2{font-size:16px;margin:0 0 6px}.tut-box ul{font-size:13px;line-height:1.55;margin:0 0 6px}.tut-way{font-size:12px;margin:0 0 8px}.tut-box .btn{padding:7px;font-size:14px}.pop-head{padding:4px 6px 4px 10px;gap:8px}.pop-head b{font-size:14px}.pop-head a{font-size:12px}.pop-head button{padding:5px 10px;font-size:13px}}
+html.touch .home-page .stage .tut-box ul{font-size:13px}
+@media(orientation:portrait){html.touch .home-page .tut-way{display:none}}   /* 세로 폰 16:10 무대에 들어가게 */
