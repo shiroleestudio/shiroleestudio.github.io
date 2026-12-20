@@ -135,3 +135,23 @@ footer.slim a{color:var(--ink-2)}
 @media(max-height:520px),(max-width:600px){.tut,.pop{padding:6px}.tut-box{padding:12px 14px}.tut-box h2{font-size:16px;margin:0 0 6px}.tut-box ul{font-size:13px;line-height:1.55;margin:0 0 6px}.tut-way{font-size:12px;margin:0 0 8px}.tut-box .btn{padding:7px;font-size:14px}.pop-head{padding:4px 6px 4px 10px;gap:8px}.pop-head b{font-size:14px}.pop-head a{font-size:12px}.pop-head button{padding:5px 10px;font-size:13px}}
 html.touch .home-page .stage .tut-box ul{font-size:13px}
 @media(orientation:portrait){html.touch .home-page .tut-way{display:none}}   /* 세로 폰 16:10 무대에 들어가게 */
+/* ---- 게임 속 UI 창(두호 2026-12-20 '너무 네모남, 라운드·더 작게, 시스템상 오브젝트로 게임 내에'): 장면을 가리지 않는 옅은 막 위에 둥근 반투명 패널 ---- */
+.tut,.pop{background:color-mix(in srgb,var(--ink) 16%,transparent);padding:18px}
+.tut-box,.pop-box{border:1px solid color-mix(in srgb,var(--ink) 30%,transparent);border-radius:18px;background:color-mix(in srgb,var(--paper) 92%,transparent);box-shadow:0 10px 30px rgba(20,10,30,.35),0 0 0 4px color-mix(in srgb,var(--paper) 30%,transparent);overflow:hidden}
+.tut-box{width:min(360px,100%);padding:16px 18px;overflow:auto}
+.tut-box h2{font-size:17px;text-align:center}
+.tut-box ul{font-size:14px}
+.tut-box .btn{border-radius:999px}
+.pop-box{width:min(680px,84%);height:82%}
+.pop-head{border-bottom:1px solid color-mix(in srgb,var(--ink) 15%,transparent);padding:6px 8px 6px 16px}
+.pop-head b{font-size:15px}
+.pop-head button{border-radius:999px;padding:6px 14px}
+.pop iframe{background:transparent;border-radius:0 0 17px 17px}
+.pop-ext .btn{border-radius:999px}
+.callout{border-radius:12px}
+@media(max-height:520px),(max-width:600px){.tut,.pop{padding:8px}.pop-box{width:92%;height:90%;border-radius:14px}.tut-box{border-radius:14px;padding:10px 12px}.pop iframe{border-radius:0 0 13px 13px}}
+/* 가로 폰(터치 + 가로): 머리말·꼬리말·안내 줄 없이 게임 화면만 화면 가득(두호 2026-12-20) */
+@media(orientation:landscape){
+  html.touch .home-page>header,html.touch .home-page>footer,html.touch .home-page .bar{display:none}
+  html.touch .home-page .stage{flex:1 1 auto;height:100vh;height:100svh;min-height:0;border:0;outline:0}
+}

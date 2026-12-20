@@ -28,3 +28,7 @@ kbd{font:inherit;font-size:11px;opacity:.65;margin-left:4px}
 .cover-box h2{border:0;margin:0 0 8px;padding:0}
 .cover-box .btn{font:inherit;font-size:15px;cursor:pointer;padding:10px 22px;margin:6px 0 0}
 .menu{padding-left:18px}
+/* 게임 안 창에서도 둥글게(두호 2026-12-20) */
+.counter .game,.queue li,.cup{border-radius:12px}
+.pantry button,.acts button{border-radius:10px}
+.cover{border-radius:12px}
