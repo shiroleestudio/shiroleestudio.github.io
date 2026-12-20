@@ -155,3 +155,28 @@ html.touch .home-page .stage .tut-box ul{font-size:13px}
   html.touch .home-page>header,html.touch .home-page>footer,html.touch .home-page .bar{display:none}
   html.touch .home-page .stage{flex:1 1 auto;height:100vh;height:100svh;min-height:0;border:0;outline:0}
 }
+/* ---- 시로의 카운터(1층 카운터 게임, v0.24.0): 무대 안 HUD. 둥근 반투명, 장면을 덜 가리게 ---- */
+.cg{position:absolute;inset:0;pointer-events:none;z-index:6}
+.cg[hidden]{display:none}
+.cg-top{position:absolute;left:8px;right:8px;top:8px;display:flex;gap:6px;align-items:flex-start}
+.cg-score{flex:0 0 auto;font-size:12px;color:var(--ink-2);background:color-mix(in srgb,var(--paper) 82%,transparent);border-radius:999px;padding:5px 12px;line-height:1.3}
+.cg-score b{color:var(--ink);font-size:14px;font-variant-numeric:tabular-nums}
+.cg-orders{list-style:none;margin:0;padding:0;display:flex;gap:5px;flex:1;min-width:0;overflow:hidden}
+.cg-orders li{position:relative;flex:0 0 auto;width:98px;background:color-mix(in srgb,var(--paper) 86%,transparent);border-radius:12px;padding:4px 8px 7px;line-height:1.25;overflow:hidden}
+.cg-orders b{display:block;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cg-orders small{display:block;font-size:10px;color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cg-orders i{position:absolute;left:0;bottom:0;height:3px;background:var(--ink)}
+.cg-orders li.hurry i{background:var(--mustard)}
+.cg-quit{pointer-events:auto;flex:0 0 auto;margin-left:auto;font:inherit;font-size:12px;color:var(--ink);background:color-mix(in srgb,var(--paper) 70%,transparent);border:1px solid color-mix(in srgb,var(--ink) 30%,transparent);border-radius:999px;padding:5px 10px;cursor:pointer}
+.cg-aim{position:absolute;left:50%;top:50%;width:8px;height:8px;margin:-4px 0 0 -4px;border-radius:50%;border:1.5px solid var(--paper);box-shadow:0 0 0 1px color-mix(in srgb,var(--ink) 50%,transparent)}
+.cg-bottom{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:4px;max-width:calc(100% - 220px)}
+.cg-bottom p{margin:0;font-size:12.5px;line-height:1.35;background:color-mix(in srgb,var(--paper) 85%,transparent);border-radius:999px;padding:3px 12px;text-align:center}
+.cg-hint{background:var(--ink)!important;color:var(--paper)}
+.cg-hint[hidden],.cg-msg:empty{display:none}
+.stage.cg-on .labels{display:none}
+.stage.cg-on.locked::after{display:none}   /* 게임 중엔 가운데 점 대신 조준 고리 */
+.cg-start .tut-box p.cg-text{font-size:14px;margin:0 0 8px}
+.cg-start .btn+.btn{margin-top:6px;background:transparent;color:var(--ink)}
+@media(max-width:600px),(max-height:520px){.cg-orders li{width:78px;padding:3px 6px 6px}.cg-orders small{display:none}.cg-score{font-size:10px;padding:4px 8px}.cg-score b{font-size:12px}.cg-bottom{max-width:calc(100% - 150px)}.cg-bottom p{font-size:11px}.cg-quit{font-size:11px;padding:4px 8px}}
+html.touch .home-page .stage.cg-on .hud-help,html.touch .home-page .stage.cg-on .hud-full{display:none}
+.stage.cg-on .hud-help,.stage.cg-on .hud-full{display:none}
