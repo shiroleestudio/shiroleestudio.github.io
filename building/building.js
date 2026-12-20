@@ -12,7 +12,7 @@
 // 캐릭터는 아직 없다. TODO(character-sheet).
 import * as THREE from 'three';
 import { GLTFLoader } from '../assets/vendor/three/addons/loaders/GLTFLoader.js';
-import { createBlackHole, BH } from './blackhole.js?v=0.22.0';   // 지하실 한가운데의 블랙홀 (building.js 와 함께 ?v= 를 올린다)
+import { createBlackHole, BH } from './blackhole.js?v=0.23.0';   // 지하실 한가운데의 블랙홀 (building.js 와 함께 ?v= 를 올린다)
 
 const stage = document.getElementById('stage');
 const canvas = document.getElementById('scene');
@@ -429,6 +429,10 @@ const labelEls = ROOMS.map((r) => {
   if (!r.href.startsWith(SITE.href)) a.rel = 'noopener';
   a.innerHTML = `<span class="pin"></span><span class="txt"><b>${r.name}</b><small>${r.note}</small></span>`;
   a.hidden = true;
+  a.addEventListener('click', (e) => {                                    // 이름표를 눌러도 페이지를 떠나지 않고 게임 안 창으로(Ctrl·⌘·가운데 클릭은 그대로 새 탭)
+    if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+    e.preventDefault(); openRoom(r);
+  });
   labelLayer.appendChild(a);
   return a;
 });
@@ -436,7 +440,7 @@ const labelEls = ROOMS.map((r) => {
 // ---- 입력 (1인칭): 왼쪽 반 터치 = 조이스틱, 오른쪽 반·마우스 = 둘러보기. 탭·클릭 = 가까운 방 열기 ----
 let lastX = 0, lastY = 0, moved = 0, downAt = 0;
 stage.addEventListener('pointerdown', (e) => {
-  if (e.target.closest('.callout')) return;
+  if (e.target.closest('.callout, .hud, .tut, .pop') || modalOpen()) return;   // 단추·조작법·방 내용 창 위의 누름은 3D 조작이 아니다
   touched();
   try { stage.setPointerCapture(e.pointerId); } catch (_) { /* 합성 이벤트 */ }
   const b = stage.getBoundingClientRect();
@@ -488,7 +492,7 @@ function padStickMove(e) {
 }
 if (padStick && padLook) {
   padStick.addEventListener('pointerdown', (e) => {
-    if (padStickId !== null) return;
+    if (padStickId !== null || modalOpen()) return;
     touched(); e.preventDefault();
     try { padStick.setPointerCapture(e.pointerId); } catch (_) { /* 합성 이벤트 */ }
     const b = padStick.querySelector('.base').getBoundingClientRect();
@@ -500,7 +504,7 @@ if (padStick && padLook) {
   padStick.addEventListener('pointerup', stickRelease);
   padStick.addEventListener('pointercancel', stickRelease);
   padLook.addEventListener('pointerdown', (e) => {
-    if (padLookId !== null) return;
+    if (padLookId !== null || modalOpen()) return;
     touched(); e.preventDefault();
     try { padLook.setPointerCapture(e.pointerId); } catch (_) { /* 합성 이벤트 */ }
     padLookId = e.pointerId; padLastX = e.clientX; padLastY = e.clientY; padMoved = 0; padDownAt = performance.now(); padLook.classList.add('on');
@@ -738,6 +742,7 @@ function walkStep(dt) {
     else if (canStand(player.x, player.z + dz)) player.z += dz;
     dirty = true;
   }
+  if (dirty) savePos();
   const h = surfaceAt(player.x, player.z, player.y);                              // 발이 바닥을 따라간다 (계단은 비탈처럼)
   if (!Number.isNaN(h) && Math.abs(h - player.y) > 0.002) { player.y += (h - player.y) * Math.min(1, dt * 14); dirty = true; }
 }
@@ -754,9 +759,9 @@ function updateNear() {
     const d = Math.hypot(wp.x - player.x, dy * 0.6, wp.z - player.z);
     if (d < (REACH[r.id] || 2.8) && d < bd) { bd = d; best = r; }
   }
-  if (best !== nearRoom) { nearRoom = best; dirty = true; }
+  if (best !== nearRoom) { nearRoom = best; dirty = true; if (hudOpen) hudOpen.hidden = !best; }
 }
-function openNear() { if (nearRoom) location.href = nearRoom.href; }
+function openNear() { if (nearRoom && !modalOpen()) openRoom(nearRoom); }
 function setHint() {
   if (!hintEl) return;
   hintEl.textContent = padShown() ? '아래 왼쪽 스틱으로 걷고, 오른쪽 패드를 끌어 둘러봐요. 방에 다가가면 이름이 뜨고, 패드를 톡 치면 열려요'
@@ -766,9 +771,11 @@ function setHint() {
 portraitQuery.addEventListener('change', setHint);
 function startWalk() {
   player.copy(START); wYaw = 0; wPitch = 0.05; nearRoom = null;
+  restorePos();                                                                  // 새로고침·다시 접속: 직전에 멈춘 자리에서(두호 2026-12-20)
   stage.classList.add('walking');
   camera.near = 0.1; camera.far = 80; post.uniforms.near.value = 0.1; post.uniforms.far.value = 80;
   setHint();
+  if (!seen()) showTutorial();                                                   // 처음 켰을 때만 조작법(두호 2026-12-20)
   post.uniforms.ssao.value = TOUCH ? 0.55 : 0.8;                                 // 폰은 깊이 12점 읽기가 부담이라 약하게
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));                     // 조금 낮은 해상도로 — 프레임이 끊기면 멀미가 난다
   resize();
@@ -777,14 +784,140 @@ function startWalk() {
 document.addEventListener('pointerlockchange', () => { locked = document.pointerLockElement === canvas; stage.classList.toggle('locked', locked); });
 const KEYMAP = { KeyW: 'f', ArrowUp: 'f', KeyS: 'b', ArrowDown: 'b', KeyA: 'l', ArrowLeft: 'l', KeyD: 'r', ArrowRight: 'r' };
 addEventListener('keydown', (e) => {
+  if (modalOpen()) { if (e.code === 'Escape') { e.preventDefault(); closeModal(); } return; }   // 창이 떠 있는 동안은 걷기 키를 받지 않는다
   if (e.target.closest('input, textarea, button, a')) return;
   if (e.code === 'KeyE' || e.code === 'Enter') { openNear(); return; }
   if (KEYMAP[e.code]) { keys.add(KEYMAP[e.code]); e.preventDefault(); touched(); }
 });
 addEventListener('keyup', (e) => { if (KEYMAP[e.code]) keys.delete(KEYMAP[e.code]); });
 addEventListener('blur', () => keys.clear());
+
+// ---- 게임 화면 (v0.23.0, 두호 2026-12-20 '허브를 웹게임처럼') ----
+// 1) 처음 켤 때 조작법 창(#tut). 본 적 있으면 localStorage 'hub:tutorial' 이 남아 다시 안 뜬다. 무대 오른쪽 위 ? 로 다시 본다.
+// 2) 무대 위 반투명 단추(#hud): ?·전체 화면은 늘, 가로 터치 화면에서는 왼쪽 아래 고정 스틱과 오른쪽 아래 '열기'.
+// 3) 방 내용 창(#pop): 방을 열면 페이지를 떠나지 않고 그 페이지를 창 안(iframe)에 띄운다. 바깥 사이트(유튜브)는 창에 안 들어가 링크만.
+//    창이 떠 있는 동안은 걷기·둘러보기 입력을 받지 않고(modalOpen), 닫기·Esc 로 닫는다.
+// 4) 직전 자리: 걸을 때마다(0.5초 간격) 'hub:pos' 에 발 위치·시선을 적고, 다시 열면 그 자리에서. 설 수 없는 자리면 마당에서.
+const tutEl = document.getElementById('tut'), popEl = document.getElementById('pop'), popFrame = document.getElementById('popFrame');
+const hudOpen = document.getElementById('hudOpen'), fullBtn = document.getElementById('fullBtn'), hudStick = document.getElementById('hudStick');
+const store = { get(k) { try { return localStorage.getItem(k); } catch (_) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (_) { /* 사생활 모드 */ } } };
+const seen = () => store.get('hub:tutorial') === '1';
+function modalOpen() { return (tutEl && !tutEl.hidden) || (popEl && !popEl.hidden); }
+let modalReturn = null;
+function pauseInput() {                                                        // 창이 뜨면 걷던 것·누르던 것을 모두 놓는다
+  keys.clear(); joy.f = joy.r = 0; joyId = lookId = padStickId = padLookId = hudStickId = null;
+  if (joyEl) joyEl.hidden = true;
+  for (const el of [padStick, padLook, hudStick]) if (el) el.classList.remove('on');
+  for (const k of [padKnob, hudKnob]) if (k) k.style.transform = 'translate(0px, 0px)';
+  if (document.pointerLockElement && document.exitPointerLock) document.exitPointerLock();
+  modalReturn = document.activeElement;
+}
+function closeModal() {
+  if (popEl && !popEl.hidden) { popEl.hidden = true; popFrame.src = 'about:blank'; }
+  if (tutEl && !tutEl.hidden) { tutEl.hidden = true; store.set('hub:tutorial', '1'); }
+  touched(); dirty = true;
+  if (modalReturn && modalReturn.focus && document.contains(modalReturn)) modalReturn.focus();
+}
+// 조작법: 지금 기기(PC·세로 폰·가로 폰)에 맞는 줄만
+function showTutorial() {
+  if (!tutEl) return;
+  const lines = padShown() ? ['아래 왼쪽 스틱을 밀어 걸어요', '아래 오른쪽 패드를 끌어 둘러봐요', '방에 다가가면 이름이 떠요. 패드를 톡 치거나 이름을 눌러 열어요', '폰을 가로로 돌리면 화면이 넓어져요']
+    : TOUCH ? ['왼쪽 아래 스틱(또는 왼쪽 반 아무 데나)을 밀어 걸어요', '오른쪽 반을 끌어 둘러봐요', '방에 다가가면 이름과 열기 단추가 떠요', '오른쪽 위 전체 화면으로 화면을 가득 채워요']
+    : ['화면을 클릭하면 마우스로 둘러봐요. Esc 로 풀어요', 'WASD 나 방향키로 걸어요', '방에 다가가면 이름이 떠요. E 나 클릭으로 열어요', '열린 창은 닫기 단추나 Esc 로 닫아요'];
+  document.getElementById('tutList').replaceChildren(...lines.map((t) => { const li = document.createElement('li'); li.textContent = t; return li; }));
+  pauseInput();
+  tutEl.hidden = false;
+  document.getElementById('tutGo').focus();
+}
+if (tutEl) {
+  document.getElementById('tutGo').addEventListener('click', closeModal);
+  document.getElementById('helpBtn').addEventListener('click', showTutorial);
+}
+// 방 내용 창
+const EMBED_CSS = 'body>header,body>footer,.skip,.hub-header,.hub-footer{display:none!important}';   // 창 안에서는 사이트 머리말·꼬리말을 숨긴다(창 머리가 대신한다)
+function openRoom(r) {
+  if (!popEl) { location.href = r.href; return; }
+  pauseInput();
+  const inside = r.href.startsWith(SITE.href);
+  document.getElementById('popTitle').textContent = r.name;
+  document.getElementById('popNew').href = r.href;
+  document.getElementById('popNew').hidden = !inside;
+  popFrame.hidden = !inside;
+  document.getElementById('popExt').hidden = inside;
+  if (inside) popFrame.src = r.href;
+  else { document.getElementById('popNote').textContent = `${r.note}. 바깥 사이트라 새 탭에서 열려요.`; document.getElementById('popGo').href = r.href; }
+  popEl.hidden = false;
+  document.getElementById('popClose').focus();
+}
+if (popEl) {
+  document.getElementById('popClose').addEventListener('click', closeModal);
+  popEl.addEventListener('pointerdown', (e) => { if (e.target === popEl) closeModal(); });   // 창 바깥(어두운 곳)을 눌러도 닫힌다
+  popFrame.addEventListener('load', () => {
+    try {
+      const d = popFrame.contentDocument; if (!d || popFrame.src === 'about:blank') return;
+      const here = new URL(popFrame.contentWindow.location.href);
+      if (here.origin === location.origin && (here.pathname === SITE.pathname || here.pathname === SITE.pathname + 'index.html')) { closeModal(); return; }   // 창 안에서 첫 화면으로 가면 창을 닫는다(집 안의 집 방지)
+      const st = d.createElement('style'); st.textContent = EMBED_CSS; d.head.appendChild(st);
+      d.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeModal(); });
+    } catch (_) { /* 다른 출처 */ }
+  });
+}
+if (hudOpen) hudOpen.addEventListener('click', () => { if (nearRoom) openRoom(nearRoom); });
+// 전체 화면: 무대만 화면 가득. 폰은 가로로 돌려 둔다(되는 브라우저만). 아이폰 사파리는 요소 전체 화면이 없어 단추를 숨긴다
+const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
+if (fullBtn && (document.fullscreenEnabled || document.webkitFullscreenEnabled)) {
+  fullBtn.hidden = false;
+  fullBtn.addEventListener('click', async () => {
+    try {
+      if (fsEl()) { await (document.exitFullscreen || document.webkitExitFullscreen).call(document); return; }
+      await (stage.requestFullscreen || stage.webkitRequestFullscreen).call(stage);
+      if (TOUCH && screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(() => {});
+    } catch (_) { /* 거절 */ }
+  });
+  const fsSync = () => { fullBtn.textContent = fsEl() ? '전체 화면 나가기' : '전체 화면'; resize(); };
+  document.addEventListener('fullscreenchange', fsSync); document.addEventListener('webkitfullscreenchange', fsSync);
+}
+// 가로 터치 화면의 고정 스틱(세로 패드 스틱과 같은 식)
+const hudKnob = hudStick ? hudStick.querySelector('.knob') : null;
+let hudStickId = null;
+const hudCenter = { x: 0, y: 0 };
+function hudStickMove(e) {
+  const dx = e.clientX - hudCenter.x, dy = e.clientY - hudCenter.y;
+  const len = Math.hypot(dx, dy), k = len > PAD_R ? PAD_R / len : 1;
+  joy.r = (dx * k) / PAD_R; joy.f = -(dy * k) / PAD_R;
+  hudKnob.style.transform = `translate(${(dx * k).toFixed(0)}px, ${(dy * k).toFixed(0)}px)`;
+}
+if (hudStick) {
+  hudStick.addEventListener('pointerdown', (e) => {
+    if (hudStickId !== null || modalOpen()) return;
+    touched(); e.preventDefault();
+    try { hudStick.setPointerCapture(e.pointerId); } catch (_) { /* 합성 이벤트 */ }
+    const b = hudStick.querySelector('.base').getBoundingClientRect();
+    hudCenter.x = b.left + b.width / 2; hudCenter.y = b.top + b.height / 2;
+    hudStickId = e.pointerId; hudStick.classList.add('on'); hudStickMove(e);
+  });
+  hudStick.addEventListener('pointermove', (e) => { if (e.pointerId === hudStickId) { touched(); hudStickMove(e); } });
+  const rel = (e) => { if (e.pointerId === hudStickId) { hudStickId = null; joy.f = joy.r = 0; hudStick.classList.remove('on'); hudKnob.style.transform = 'translate(0px, 0px)'; } };
+  hudStick.addEventListener('pointerup', rel); hudStick.addEventListener('pointercancel', rel);
+  hudStick.addEventListener('contextmenu', (e) => e.preventDefault());
+}
+// 직전 자리
+let savedAt = 0;
+function savePos(force) {
+  const now = performance.now(); if (!force && now - savedAt < 500) return; savedAt = now;
+  store.set('hub:pos', JSON.stringify([+player.x.toFixed(2), +player.y.toFixed(2), +player.z.toFixed(2), +wYaw.toFixed(3), +wPitch.toFixed(3)]));
+}
+function restorePos() {
+  let p; try { p = JSON.parse(store.get('hub:pos')); } catch (_) { return; }
+  if (!Array.isArray(p) || p.length !== 5 || !p.every(Number.isFinite)) return;
+  const [x, y, z, yaw, pitch] = p;
+  player.set(x, y, z);
+  if (!canStand(x, z)) { player.copy(START); return; }                         // 모델이 바뀌어 벽 속이 됐으면 마당에서
+  player.y = surfaceAt(x, z, y); wYaw = yaw; wPitch = Math.min(0.9, Math.max(-0.9, pitch));
+}
+addEventListener('pagehide', () => { if (house) savePos(true); });
 // 검토 스크립트(model/check.js)가 쓰는 손잡이. 사이트 기능이 아니다
-window.__house = { get player() { return player; }, get walking() { return true; }, get near() { return nearRoom; }, get blackhole() { return bhOn; }, get bhQ() { return bhQ; }, set bhQ(q) { bhQ = q; bhLock = true; bhResize(); }, get fade() { return fade; }, idle(start, dur) { IDLE.start = start; IDLE.dur = dur; }, teleport(x, y, z, yaw) { player.set(x, y, z); if (yaw !== undefined) wYaw = yaw; touched(); dirty = true; }, canStand, surfaceAt, look(yaw, pitch) { wYaw = yaw; wPitch = pitch; dirty = true; } };
+window.__house = { get player() { return player; }, get walking() { return true; }, get near() { return nearRoom; }, get blackhole() { return bhOn; }, get bhQ() { return bhQ; }, set bhQ(q) { bhQ = q; bhLock = true; bhResize(); }, get fade() { return fade; }, idle(start, dur) { IDLE.start = start; IDLE.dur = dur; }, teleport(x, y, z, yaw) { player.set(x, y, z); if (yaw !== undefined) wYaw = yaw; touched(); dirty = true; }, canStand, surfaceAt, look(yaw, pitch) { wYaw = yaw; wPitch = pitch; dirty = true; }, get modal() { return modalOpen(); }, openNear, closeModal, showTutorial };
 
 // 이름표(메뉴): 가까운 방 하나만, 그 자리 위에 뜬다
 function placeLabels() {
