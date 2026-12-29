@@ -169,7 +169,7 @@ html.touch .home-page .gb{display:flex;flex:1 1 50%;min-width:0;flex-direction:c
   html.touch .home-page .gb-dpad{width:136px;height:136px}
   html.touch .home-page .gb-ab{width:148px;height:116px}
   html.touch .home-page .gb-a,html.touch .home-page .gb-b{width:62px;height:62px;font-size:15px}
-  html.touch .home-page .gb-look{width:min(168px,92%);height:clamp(80px,20vh,190px);order:5}
+  html.touch .home-page .gb-look{width:min(168px,92%);height:clamp(80px,20vh,190px);order:3;margin-top:-12px}   /* A·B 바로 아래(두호 2026-12-30 '상하 간격 좁혀') */
   html.touch .home-page .gb-r .gb-sm{order:4}
   /* 아래 왼쪽 스피커 구멍(장식) */
   html.touch .home-page .house::after{content:"";position:absolute;left:44px;bottom:30px;width:64px;height:44px;transform:rotate(-28deg);pointer-events:none;

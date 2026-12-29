@@ -562,7 +562,7 @@ if (gbLook) {
     touched();
     const dx = e.clientX - lookPadX, dy = e.clientY - lookPadY;
     lookPadX = e.clientX; lookPadY = e.clientY; lookPadMoved += Math.abs(dx) + Math.abs(dy);
-    const k = 0.0055;                                       // 영역이 화면보다 작아 화면 끌기(0.0032)보다 빠르게
+    const k = 0.004;                                        // 영역이 화면보다 작아 화면 끌기(0.0032)보다 조금 빠르게. 0.0055 → 0.004(두호 2026-12-30 '감도 조금 낮춰')
     wYaw -= dx * k; wPitch = Math.min(0.9, Math.max(-0.9, wPitch - dy * k * 0.7)); dirty = true;
   });
   const rel = (e, tap) => { if (e.pointerId !== lookPadId) return; lookPadId = null; gbLook.classList.remove('on'); if (tap && lookPadMoved < 8 && performance.now() - lookPadAt < 400) gbPress('A'); };
