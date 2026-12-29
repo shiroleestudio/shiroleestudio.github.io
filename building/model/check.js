@@ -123,20 +123,34 @@ srv.listen(0, async () => {
       if (!doorOk) bad('현관 문턱을 지날 수 없음');
     }
     if (name === 'pc-wide') {
-      // 방 내용 창: 카운터 앞에서 E → 창 안에 문의 페이지, 그동안 걷기 안 됨, 닫기로 닫힘
-      await page.evaluate(() => { const H = window.__house; H.teleport(2.0 * 1.5, 0.12, -0.2 * 1.5); });
-      await page.waitForTimeout(500);
+      // 집어 읽기(v0.25.0): 우편함 옆에서 E → 편지가 들려 오고 읽기 화면에 문의 페이지 글, 그동안 걷기 안 됨, E 로 내려놓기
+      await page.evaluate(() => { const H = window.__house; H.teleport(4.15, 0, 9.97, Math.PI / 2); H.look(Math.PI / 2, -0.35); });
+      await page.waitForTimeout(800);
       const near = await page.evaluate(() => window.__house.near && window.__house.near.id);
       await page.evaluate(() => window.__house.openNear());
-      const pop = await page.evaluate(() => ({ open: !document.getElementById('pop').hidden, src: document.getElementById('popFrame').src }));
-      if (!near || !pop.open || !pop.src.includes('/')) bad(`방 내용 창이 안 뜸 (near ${near}, ${JSON.stringify(pop)})`);
-      await page.waitForTimeout(1500);
-      await page.screenshot({ path: path.join(outDir, 'popup.png'), animations: 'disabled', timeout: 60000 });
-      const px0 = await page.evaluate(() => window.__house.player.z);
+      const opened = await page.waitForFunction(() => window.__house.reader.isOpen && !document.querySelector('.rd-wait') && document.querySelector('.rd-flow'), null, { timeout: 60000 }).then(() => true).catch(() => false);
+      const rd = await page.evaluate(() => ({ text: (document.querySelector('.rd-flow') || {}).textContent || '', page: document.getElementById('rdPage').textContent }));
+      if (near !== 'counter' || !opened || !rd.text.includes('문의')) bad(`편지 읽기 화면이 안 뜸 (near ${near}, ${JSON.stringify(rd).slice(0, 120)})`);
+      await page.screenshot({ path: path.join(outDir, 'reader-letter.png'), animations: 'disabled', timeout: 60000 });
+      const px0 = await page.evaluate(() => window.__house.player.x);
       await page.keyboard.down('KeyW'); await page.waitForTimeout(600); await page.keyboard.up('KeyW');
-      if (Math.abs(await page.evaluate(() => window.__house.player.z) - px0) > 0.01) bad('창이 떠 있는데 걸어짐');
-      await page.click('#popClose');
-      if (await page.evaluate(() => window.__house.modal)) bad('닫기를 눌러도 창이 안 닫힘');
+      if (Math.abs(await page.evaluate(() => window.__house.player.x) - px0) > 0.01) bad('읽는 중인데 걸어짐');
+      await page.keyboard.press('KeyE');
+      const shut = await page.waitForFunction(() => !window.__house.modal, null, { timeout: 30000 }).then(() => true).catch(() => false);
+      if (!shut) bad('E 를 눌러도 편지를 못 내려놓음');
+      // 책: 책상 위 일기장을 펴고 → 로 넘긴다
+      await page.evaluate(() => { const H = window.__house; H.teleport(3.02, 4.35, 1.62, Math.PI / 2); H.look(Math.PI / 2, -0.5); });
+      await page.waitForTimeout(800);
+      await page.evaluate(() => window.__house.openNear());
+      await page.waitForFunction(() => window.__house.reader.isOpen && document.querySelector('.rd-flow'), null, { timeout: 60000 }).catch(() => {});
+      const p1 = await page.evaluate(() => document.getElementById('rdPage').textContent);
+      await page.keyboard.press('ArrowRight'); await page.waitForTimeout(400);
+      const p2 = await page.evaluate(() => document.getElementById('rdPage').textContent);
+      const total = +(p1.split('/ ')[1] || 0), shown = p1.includes('–') ? 2 : 1;
+      if (!total || (total > shown && p1 === p2)) bad(`책 쪽 넘기기 안 됨 (${p1} → ${p2})`);
+      await page.screenshot({ path: path.join(outDir, 'reader-book.png'), animations: 'disabled', timeout: 60000 });
+      await page.click('#rdClose');
+      await page.waitForFunction(() => !window.__house.modal, null, { timeout: 30000 }).catch(() => bad('내려놓기 단추로 안 닫힘'));
       // 직전 자리: 새로고침하면 같은 자리, 조작법 창은 다시 안 뜬다
       await page.evaluate(() => { window.__house.teleport(-1.0 * 1.5, 2.9 * 1.5, -1.5 * 1.5, 2.2); });
       await page.keyboard.down('KeyW'); await page.waitForTimeout(300); await page.keyboard.up('KeyW');

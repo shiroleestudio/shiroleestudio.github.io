@@ -43,8 +43,9 @@
 .stage.locked::after{content:"";position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:50%;background:var(--paper);outline:1px solid var(--ink);opacity:.8;pointer-events:none}   /* 마우스가 잠긴 동안 가운데 점 */
 /* 걷기: 가까운 방 이름표 하나만 그 자리 위에 */
 .callout.near{text-align:center;border-color:var(--ink);box-shadow:0 2px 0 var(--rule)}
-.callout.near .txt::after{content:"열기 · 탭 또는 E";display:block;font-size:11px;letter-spacing:.08em;color:var(--ink-2);margin-top:3px}
-@media(hover:none){.callout.near .txt::after{content:"탭해서 열기"}}
+.callout.near .txt::after{content:"E  " attr(data-verb);display:block;font-size:11px;letter-spacing:.08em;color:var(--ink-2);margin-top:3px}   /* 물건마다 동사(읽기·펼치기·하기), v0.25.0 */
+.callout.near[data-verb] .txt::after{content:"E · " attr(data-verb)}
+@media(hover:none){.callout.near[data-verb] .txt::after{content:"탭해서 " attr(data-verb)}}
 .zoom button{font:inherit;font-size:16px;line-height:1;width:34px;height:31px;background:transparent;color:var(--ink-2);border:1px solid var(--rule);border-radius:2px;cursor:pointer}
 .zoom button:focus-visible{outline:2px solid var(--mustard);outline-offset:2px}
 footer.slim{margin:0;padding:8px 0;background:transparent}
@@ -180,3 +181,102 @@ html.touch .home-page .stage .tut-box ul{font-size:13px}
 @media(max-width:600px),(max-height:520px){.cg-orders li{width:78px;padding:3px 6px 6px}.cg-orders small{display:none}.cg-score{font-size:10px;padding:4px 8px}.cg-score b{font-size:12px}.cg-bottom{max-width:calc(100% - 150px)}.cg-bottom p{font-size:11px}.cg-quit{font-size:11px;padding:4px 8px}}
 html.touch .home-page .stage.cg-on .hud-help,html.touch .home-page .stage.cg-on .hud-full{display:none}
 .stage.cg-on .hud-help,.stage.cg-on .hud-full{display:none}
+
+/* ---- 메뉴 = 집 안 물건, 읽기 화면(v0.25.0, 두호 2026-12-29 '엘더스크롤의 문서 아이템처럼') ----
+   첫 화면에서는 위쪽 메뉴 줄을 화면에서 숨긴다(화면낭독기·검색엔진에는 남김). 메뉴는 집 안 물건이다. 3D 가 안 되면 아래 방 목록이 보인다. */
+.home-page header nav{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.reader{position:absolute;inset:0;z-index:22;display:flex;flex-direction:column;cursor:auto;touch-action:manipulation;user-select:text;
+  background:radial-gradient(ellipse at center,rgba(20,12,18,.35),rgba(10,6,10,.72));-webkit-backdrop-filter:blur(3px) saturate(.8);backdrop-filter:blur(3px) saturate(.8)}
+.reader[hidden]{display:none}
+.rd-wrap{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:14px 14px 4px}
+.rd-doc{position:relative;flex:none;--fs:16px;--pad:30px;color:#3a2c22;font-family:"Apple Myungjo","Noto Serif KR","Nanum Myeongjo",Georgia,serif;font-size:var(--fs);line-height:1.72;animation:rd-in .28s ease-out}
+@keyframes rd-in{from{opacity:0;transform:scale(.96) translateY(10px)}}
+@media(prefers-reduced-motion:reduce){.rd-doc{animation:none}}
+.rd-doc.turn .rd-clip{animation:rd-turn .32s ease-out}
+@keyframes rd-turn{from{opacity:.55}}
+.rd-paper{position:absolute;inset:0;border-radius:3px;background:#f2e9d3;box-shadow:0 18px 40px rgba(0,0,0,.45)}
+.rd-paper::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+  background:radial-gradient(ellipse at 30% 20%,rgba(255,255,255,.35),transparent 60%),radial-gradient(ellipse at 80% 90%,rgba(120,90,50,.12),transparent 55%)}
+.rd-clip{position:absolute;inset:var(--pad);overflow:hidden}
+.rd-flow{column-fill:auto;will-change:transform}
+.rd-flow>*:first-child{margin-top:0}
+.rd-flow h1{font-size:1.75em;line-height:1.25;margin:0 0 .3em;font-weight:700;text-align:center;letter-spacing:.02em}
+.rd-flow h1+p,.rd-flow .updated{font-family:inherit;font-size:.82em;letter-spacing:.06em;color:#766858;text-align:center;margin:0 0 1.2em}
+.rd-flow h2,.rd-flow h3{font-size:1.12em;line-height:1.35;margin:1.1em 0 .35em;break-after:avoid;font-weight:700}
+.rd-flow h3.pgroup{font-size:1.2em;text-align:center;border-bottom:1px solid rgba(58,44,34,.35);padding-bottom:.2em;margin-top:1.3em}
+.rd-flow p,.rd-flow li{margin:0 0 .7em;orphans:2;widows:2}
+.rd-flow ul,.rd-flow ol{padding-left:1.2em;margin:0 0 .8em}
+.rd-flow a{color:#4a5e4f;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:2px}
+.rd-flow img{max-width:100%;height:auto;break-inside:avoid;display:block;margin:.4em auto;border-radius:2px}
+.rd-flow .item{break-inside:avoid;margin:0 0 .9em}
+.rd-flow .item h3{margin:.2em 0 .1em}
+.rd-flow .st{font-family:system-ui,sans-serif;font-size:.7em;letter-spacing:.06em;border:1px solid rgba(58,44,34,.4);border-radius:2px;padding:0 .4em;color:#766858}
+.rd-flow .st.on{color:#4a5e4f;border-color:#4a5e4f}
+.rd-flow .tag{font-style:italic;color:#766858}
+.rd-flow .plat{font-size:.85em;color:#766858}
+.rd-flow .btn,.rd-flow a.go{font-weight:600}
+.rd-flow details{break-inside:avoid;margin:0 0 .6em}
+.rd-flow summary{font-weight:700;cursor:pointer}
+.rd-flow .news{list-style:none;padding:0;margin:0}
+.rd-flow .news li{display:block;padding:.45em 0 .55em;border-bottom:1px dotted rgba(58,44,34,.35)}
+.rd-flow .news time{display:block;font-family:system-ui,sans-serif;font-size:.72em;letter-spacing:.08em;color:#766858}
+.rd-flow .news h3{margin:.1em 0 .2em;font-size:1.02em}.rd-flow .news h3 a{color:inherit;text-decoration:none}
+.rd-flow .news p{margin:0;font-size:.92em;color:#4e4034}
+.rd-flow .item p{font-size:.95em}
+.rd-wait{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#f2e9d3;margin:0}
+/* 책(작품 도감·시로 이야기): 가죽 표지 테두리 + 두 쪽이면 가운데 접힘 그늘 */
+.rd-book .rd-doc{padding:0}
+.rd-book .rd-doc::before{content:"";position:absolute;inset:-10px -12px;border-radius:7px;background:#5a3322;box-shadow:0 22px 50px rgba(0,0,0,.55),inset 0 0 0 2px #7a4a30}
+.rd-book .rd-paper{border-radius:2px;background:#f2e9d3}
+.rd-book .rd-doc.two .rd-paper{background:linear-gradient(90deg,#efe5cc 0,#f4ebd6 6%,#f2e9d3 44%,#d9ccb0 49.6%,#b8a888 50%,#d9ccb0 50.4%,#f2e9d3 56%,#f4ebd6 94%,#efe5cc 100%)}
+.rd-book .rd-doc.two .rd-paper::after{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(90deg,transparent 0 3px,rgba(0,0,0,.015) 3px 4px)}
+/* 소식지: 신문 종이 */
+.rd-notice .rd-paper{background:#ece4d0}
+.rd-notice .rd-flow h1{font-size:2em;border-bottom:3px double #3a2c22;padding-bottom:.15em}
+.rd-notice .rd-flow .news-list,.rd-notice .rd-flow ul{list-style:none;padding:0}
+/* 편지: 줄 친 편지지 + 밀랍 도장 */
+.rd-letter .rd-paper{background:#f5efe0 repeating-linear-gradient(transparent 0 calc(var(--fs)*1.72 - 1px),rgba(90,110,150,.18) calc(var(--fs)*1.72 - 1px) calc(var(--fs)*1.72));background-position:0 calc(var(--pad) - 2px)}
+.rd-letter .rd-paper::after{content:"";position:absolute;right:18px;bottom:16px;width:44px;height:44px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#c4473a,#8a2a22 70%);box-shadow:0 2px 4px rgba(0,0,0,.3)}
+/* 두루마리: 위아래 나무 막대 */
+.rd-scroll .rd-paper{background:#ece0c2;border-radius:0}
+.rd-scroll .rd-doc::before,.rd-scroll .rd-doc::after{content:"";position:absolute;left:-18px;right:-18px;height:16px;border-radius:8px;background:linear-gradient(#7a5236,#4e3220);z-index:1}
+.rd-scroll .rd-doc::before{top:-10px}.rd-scroll .rd-doc::after{bottom:-10px}
+/* 엽서 */
+.rd-card{display:flex;gap:0;width:min(760px,94vw);aspect-ratio:3/1.9;max-height:100%;background:#f2e9d3;border-radius:4px;box-shadow:0 18px 40px rgba(0,0,0,.45);overflow:hidden}
+.rd-card-front{flex:1.1;background:linear-gradient(#4a4f8a,#e89a6a 65%,#f2c48a);position:relative;border:10px solid #f5efe0}
+.rd-card-front::after{content:"";position:absolute;left:0;right:0;bottom:0;height:34%;background:#3a2a2e;clip-path:polygon(0 30%,35% 0,70% 30%,100% 20%,100% 100%,0 100%)}
+.rd-card-back{flex:1;display:flex;flex-direction:column;justify-content:center;gap:.8em;padding:6% 7%;border-left:1px dashed rgba(58,44,34,.4);font-size:clamp(13px,2vw,17px)}
+.rd-hand{margin:0;line-height:1.8}
+.rd-addr{margin:0;color:#766858;border-bottom:1px solid rgba(58,44,34,.3);padding-bottom:.3em}
+.rd-go{align-self:flex-start;background:#3a2c22;color:#f2e9d3;text-decoration:none;border-radius:999px;padding:.5em 1.1em;font-family:system-ui,sans-serif;font-size:.9em}
+/* 앱(커피 수첩·차 카드): 수첩 틀 안에 앱 */
+.rd-frame{position:relative;display:flex;flex-direction:column}
+.rd-app .rd-frame{width:min(560px,94vw);height:100%;max-height:min(820px,100%);padding:14px 14px 14px 30px;box-sizing:border-box;border-radius:10px;background:#a47c50;box-shadow:0 18px 40px rgba(0,0,0,.5),inset 0 0 0 2px #8a6440}
+.rd-app .rd-frame::before{content:"";position:absolute;left:9px;top:18px;bottom:18px;width:12px;background:repeating-linear-gradient(#9a9a9a 0 6px,transparent 6px 16px);border-radius:6px}
+.rd-app .rd-frame iframe{flex:1;width:100%;border:0;border-radius:4px;background:#f2e9d3}
+.rd-app .rd-wrap{align-items:stretch}
+/* 게임기(스페이스서퍼): 크림색 몸체, 화면, 십자키 */
+.rd-handheld .rd-wrap{align-items:stretch}
+.rd-handheld .rd-frame{align-self:center;height:100%;max-height:900px;aspect-ratio:10/17;max-width:94vw;padding:5% 6% 0;box-sizing:border-box;border-radius:22px 22px 60px 22px;background:#e9e1cc;box-shadow:0 18px 40px rgba(0,0,0,.55),inset 0 -6px 0 #d4c9ae}
+.rd-handheld .rd-frame iframe{width:100%;aspect-ratio:10/14;border:0;border-radius:6px;background:#121a33;box-shadow:0 0 0 8px #2a2a30}
+.rd-hh-pad{flex:1;min-height:44px;position:relative;display:flex;align-items:flex-end;justify-content:center;padding-bottom:6%;font:600 10px/1 system-ui,sans-serif;letter-spacing:.12em;color:#9a8f78}
+.rd-hh-pad .dpad{position:absolute;left:10%;top:30%;width:44px;height:44px;background:linear-gradient(#3a3a40,#3a3a40) center/14px 100% no-repeat,linear-gradient(#3a3a40,#3a3a40) center/100% 14px no-repeat}
+.rd-hh-pad .ab{position:absolute;right:10%;top:26%;width:58px;height:44px;background:radial-gradient(circle at 25% 70%,#b8402e 0 12px,transparent 13px),radial-gradient(circle at 75% 30%,#b8402e 0 12px,transparent 13px)}
+@media(max-height:560px){.rd-hh-pad{display:none}.rd-handheld .rd-frame{padding:3% 3% 3%;border-radius:18px;aspect-ratio:auto;height:100%}.rd-handheld .rd-frame iframe{height:100%;aspect-ratio:auto;width:auto;align-self:center;aspect-ratio:10/14}}
+/* 아래 줄: 제목 · 넘기기 · 내려놓기 (게임 속 안내 줄처럼) */
+.rd-bar{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;padding:6px 12px 10px;color:#f2e9d3;font-size:13px}
+.rd-title{flex:0 1 auto;font-size:15px;font-weight:600;margin-right:6px;max-width:30%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rd-btn{font:inherit;font-size:13px;line-height:1;color:#f2e9d3;background:rgba(242,233,211,.12);border:1px solid rgba(242,233,211,.4);border-radius:999px;padding:7px 12px;cursor:pointer;text-decoration:none}
+.rd-btn[hidden]{display:none}
+.rd-btn:disabled{opacity:.35;cursor:default}
+.rd-btn:focus-visible{outline:2px solid #e8d39a;outline-offset:2px}
+#rdPrev,#rdNext{font-size:18px;padding:4px 12px}
+.rd-page{min-width:64px;text-align:center;font-variant-numeric:tabular-nums}
+.rd-page[hidden]{display:none}
+.rd-close{background:#f2e9d3;color:#3a2c22;border-color:#f2e9d3;font-weight:600}
+.rd-close kbd{font:600 11px/1 system-ui,sans-serif;border:1px solid rgba(58,44,34,.45);border-radius:3px;padding:1px 4px;margin-left:4px}
+html.touch .rd-close kbd{display:none}
+/* 세로 폰: 16:10 무대는 읽기엔 작아서 화면 전체를 덮는다 */
+@media(orientation:portrait){html.touch .reader{position:fixed;z-index:60}}
+@media(max-width:600px){.rd-title{display:none}.rd-bar{gap:6px;padding:4px 8px 8px}.rd-btn{padding:6px 10px}}
+@media(max-height:520px){.rd-wrap{padding:8px 8px 2px}.rd-bar{padding:2px 8px 6px}}
