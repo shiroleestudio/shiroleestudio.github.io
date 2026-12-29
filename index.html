@@ -42,8 +42,6 @@
     <div class="hud" id="hud">
       <button class="hud-btn hud-help" id="helpBtn" type="button" aria-label="조작법 보기">?</button>
       <button class="hud-btn hud-full" id="fullBtn" type="button" hidden>전체 화면</button>
-      <div class="hud-stick" id="hudStick" aria-hidden="true"><div class="base"><div class="knob"></div></div></div>
-      <button class="hud-btn hud-open" id="hudOpen" type="button" hidden>열기</button>
     </div>
     <div class="tut" id="tut" role="dialog" aria-modal="true" aria-labelledby="tutTitle" hidden>
       <div class="tut-box">
@@ -62,9 +60,16 @@
     </div>
     <div class="fallback"><img src="building/house.webp" alt="시로의 집 — 1층 찻집, 2층 화실과 공방, 3층 놀이방과 천문대" width="1200" height="715"><p>이 브라우저에서는 3D 그림을 그릴 수 없어요. 아래 목록에서 골라 주세요.</p></div>
   </div>
-  <div class="pad" id="pad" aria-hidden="true">
-    <div class="pad-stick" id="padStick"><div class="base"><div class="knob"></div></div><small>걷기</small></div>
-    <div class="pad-look" id="padLook"><div class="touch"></div><small>둘러보기 · 톡 치면 열기</small></div>
+  <!-- 폰에서는 집 전체가 휴대 게임기(v0.25.0, 두호 2026-12-29): 세로는 화면 아래, 가로는 화면 양옆에 단추. 그림은 building.css '휴대 게임기' -->
+  <div class="gb gb-l" id="gbL" aria-hidden="true">
+    <button type="button" class="gb-sh" data-k="L" tabindex="-1">L</button>
+    <div class="gb-dpad" id="gbDpad"><i class="u"></i><i class="r"></i><i class="d"></i><i class="l"></i><b></b></div>
+    <button type="button" class="gb-sm" data-k="select" tabindex="-1">SELECT</button>
+  </div>
+  <div class="gb gb-r" id="gbR" aria-hidden="true">
+    <button type="button" class="gb-sh" data-k="R" tabindex="-1">R</button>
+    <div class="gb-ab"><button type="button" class="gb-b" data-k="B" tabindex="-1">B</button><button type="button" class="gb-a" data-k="A" tabindex="-1">A</button></div>
+    <button type="button" class="gb-sm" data-k="start" tabindex="-1">START</button>
   </div>
   <nav class="rooms" aria-label="시로의 집 방 목록">
     <h2>시로의 집 방 목록</h2>

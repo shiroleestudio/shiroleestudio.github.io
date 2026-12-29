@@ -203,5 +203,5 @@ export function createReader(ctx) {
     return false;
   }
   addEventListener('resize', () => { if (!el.hidden && flow) { const keep = page; layout(); go(keep, true); } });
-  return { open, close, key, get isOpen() { return !el.hidden; }, el };
+  return { open, close, key, flip(d) { if (flow) { if (d > 0) next(); else prev(); } }, get isOpen() { return !el.hidden; }, el };
 }
