@@ -52,19 +52,47 @@ srv.listen(0, async () => {
     if (Math.abs(await page.evaluate(() => window.__house.player.z) - z0) > 0.01) bad('조작법 창이 떠 있는데 걸어짐');
     await page.click('#tutGo');
     if (await page.evaluate(() => window.__house.modal)) bad('시작하기를 눌러도 조작법 창이 안 닫힘');
-    // 반투명 단추: 가로 폰은 고정 스틱이 보이고, 나머지는 안 보인다
-    const stickShown = await page.evaluate(() => getComputedStyle(document.getElementById('hudStick')).display !== 'none');
-    if ((name === 'phone-land') !== stickShown) bad(`반투명 스틱 표시가 틀림 (${stickShown})`);
     const st = await page.evaluate(() => {
       const bar = document.querySelector('.bar'), r = bar.getBoundingClientRect();
-      const pad = document.getElementById('pad'), sb = document.getElementById('stage').getBoundingClientRect();
-      return { walking: window.__house.walking, barBottom: r.bottom, inner: innerHeight, joy: !!document.getElementById('joy'), pad: getComputedStyle(pad).display !== 'none', ratio: sb.width / sb.height };
+      const gb = document.getElementById('gbL'), sb = document.getElementById('stage').getBoundingClientRect();
+      const gr = document.getElementById('gbR').getBoundingClientRect();
+      return { walking: window.__house.walking, barBottom: r.bottom, inner: innerHeight, innerW: innerWidth, joy: !!document.getElementById('joy'), gb: getComputedStyle(gb).display !== 'none', ratio: sb.width / sb.height, gbBottom: Math.max(gb.getBoundingClientRect().bottom, gr.bottom), gbRight: gr.right };
     });
     if (!st.walking) bad('걷기가 기본이 아님');
     if (st.barBottom > st.inner + 1) bad(`하단 버튼 줄이 화면 밖 (${st.barBottom.toFixed(0)} > ${st.inner})`);
-    // 세로 폰: 무대 16:10 + 아래 가상 게임패드. 그 외는 패드 없음
-    if (name === 'phone') { if (!st.pad) bad('세로 폰에 게임패드가 없음'); if (Math.abs(st.ratio - 1.6) > 0.05) bad(`세로 폰 무대 비율 ${st.ratio.toFixed(2)} (16:10 이어야)`); await page.screenshot({ path: path.join(outDir, 'phone-page.png'), animations: 'disabled', timeout: 60000 }); }
-    else if (st.pad) bad(`${name} 에 게임패드가 보임`);
+    // 폰: 휴대 게임기(v0.25.0). 세로 = 16:10 화면 + 아래 단추, 가로 = 3:2 화면 + 양옆 단추. PC 는 단추 없음
+    if (name.startsWith('phone')) {
+      if (!st.gb) bad(`${name} 에 게임기 단추가 없음`);
+      const want = name === 'phone' ? 1.6 : 1.5;
+      if (Math.abs(st.ratio - want) > 0.05) bad(`${name} 화면 비율 ${st.ratio.toFixed(2)} (${want} 이어야)`);
+      if (st.gbBottom > st.inner + 1 || st.gbRight > st.innerW + 1) bad(`${name} 게임기 단추가 화면 밖`);
+      if (name === 'phone') await page.screenshot({ path: path.join(outDir, 'phone-page.png'), animations: 'disabled', timeout: 60000 });
+      // 십자키 위 = 앞으로 걷기, L 누르고 있기 = 왼쪽으로 돌기
+      const p0 = await page.evaluate(() => { const H = window.__house; H.teleport(1.2, 0, 9.9, 0); return { x: H.player.x, z: H.player.z, yaw: H.yaw }; });
+      const db = await page.evaluate(() => { const b = document.getElementById('gbDpad').getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height * 0.1 }; });
+      await page.mouse.move(db.x, db.y); await page.mouse.down(); await page.waitForTimeout(700); await page.mouse.up();
+      const p1 = await page.evaluate(() => ({ x: window.__house.player.x, z: window.__house.player.z }));
+      if (Math.hypot(p1.x - p0.x, p1.z - p0.z) < 0.05) bad(`${name} 십자키로 안 걸어짐`);
+      const lb = await page.evaluate(() => { const b = document.querySelector('.gb [data-k="L"]').getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; });
+      await page.mouse.move(lb.x, lb.y); await page.mouse.down(); await page.waitForTimeout(500); await page.mouse.up();
+      if (Math.abs(await page.evaluate(() => window.__house.yaw) - p0.yaw) < 0.05) bad(`${name} L 로 안 돌아짐`);
+      const lk = await page.evaluate(() => { const b = document.getElementById('gbLook').getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2, w: b.width, h: b.height }; });
+      if (lk.w < 40 || lk.h < 30) bad(`${name} 둘러보기 영역이 너무 작음 (${lk.w}x${lk.h})`);
+      const y1 = await page.evaluate(() => window.__house.yaw);
+      await page.mouse.move(lk.x - 20, lk.y); await page.mouse.down(); await page.mouse.move(lk.x + 20, lk.y, { steps: 5 }); await page.mouse.up();
+      if (Math.abs(await page.evaluate(() => window.__house.yaw) - y1) < 0.05) bad(`${name} 둘러보기 영역을 끌어도 안 돌아감`);
+      if (name === 'phone-land') {   // A = 집어 읽기, 십자키 → = 다음 쪽, B = 내려놓기
+        const tap = async (sel) => { const c = await page.evaluate((sel) => { const b = document.querySelector(sel).getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; }, sel); await page.mouse.click(c.x, c.y); };
+        await page.evaluate(() => { const H = window.__house; H.teleport(3.02, 4.35, 1.62, Math.PI / 2); H.look(Math.PI / 2, -0.5); });
+        await page.waitForTimeout(800);
+        await tap('.gb [data-k="A"]');
+        const opened = await page.waitForFunction(() => window.__house.reader.isOpen && document.querySelector('.rd-flow'), null, { timeout: 60000 }).then(() => true).catch(() => false);
+        if (!opened) bad('A 로 일기장이 안 펼쳐짐');
+        await page.screenshot({ path: path.join(outDir, 'phone-land-reader.png'), animations: 'disabled', timeout: 60000 });
+        await tap('.gb [data-k="B"]');
+        if (!(await page.waitForFunction(() => !window.__house.modal, null, { timeout: 30000 }).then(() => true).catch(() => false))) bad('B 로 안 내려놓아짐');
+      }
+    } else if (st.gb) bad(`${name} 에 게임기 단추가 보임`);
     await shot(page, path.join(outDir, `${name}-start.png`));
     if (name === 'pc-wide') {
       for (const [label, x, y, z, yaw] of SPOTS) {
@@ -123,20 +151,34 @@ srv.listen(0, async () => {
       if (!doorOk) bad('현관 문턱을 지날 수 없음');
     }
     if (name === 'pc-wide') {
-      // 방 내용 창: 카운터 앞에서 E → 창 안에 문의 페이지, 그동안 걷기 안 됨, 닫기로 닫힘
-      await page.evaluate(() => { const H = window.__house; H.teleport(2.0 * 1.5, 0.12, -0.2 * 1.5); });
-      await page.waitForTimeout(500);
+      // 집어 읽기(v0.25.0): 우편함 옆에서 E → 편지가 들려 오고 읽기 화면에 문의 페이지 글, 그동안 걷기 안 됨, E 로 내려놓기
+      await page.evaluate(() => { const H = window.__house; H.teleport(4.15, 0, 9.97, Math.PI / 2); H.look(Math.PI / 2, -0.35); });
+      await page.waitForTimeout(800);
       const near = await page.evaluate(() => window.__house.near && window.__house.near.id);
       await page.evaluate(() => window.__house.openNear());
-      const pop = await page.evaluate(() => ({ open: !document.getElementById('pop').hidden, src: document.getElementById('popFrame').src }));
-      if (!near || !pop.open || !pop.src.includes('/')) bad(`방 내용 창이 안 뜸 (near ${near}, ${JSON.stringify(pop)})`);
-      await page.waitForTimeout(1500);
-      await page.screenshot({ path: path.join(outDir, 'popup.png'), animations: 'disabled', timeout: 60000 });
-      const px0 = await page.evaluate(() => window.__house.player.z);
+      const opened = await page.waitForFunction(() => window.__house.reader.isOpen && !document.querySelector('.rd-wait') && document.querySelector('.rd-flow'), null, { timeout: 60000 }).then(() => true).catch(() => false);
+      const rd = await page.evaluate(() => ({ text: (document.querySelector('.rd-flow') || {}).textContent || '', page: document.getElementById('rdPage').textContent }));
+      if (near !== 'counter' || !opened || !rd.text.includes('문의')) bad(`편지 읽기 화면이 안 뜸 (near ${near}, ${JSON.stringify(rd).slice(0, 120)})`);
+      await page.screenshot({ path: path.join(outDir, 'reader-letter.png'), animations: 'disabled', timeout: 60000 });
+      const px0 = await page.evaluate(() => window.__house.player.x);
       await page.keyboard.down('KeyW'); await page.waitForTimeout(600); await page.keyboard.up('KeyW');
-      if (Math.abs(await page.evaluate(() => window.__house.player.z) - px0) > 0.01) bad('창이 떠 있는데 걸어짐');
-      await page.click('#popClose');
-      if (await page.evaluate(() => window.__house.modal)) bad('닫기를 눌러도 창이 안 닫힘');
+      if (Math.abs(await page.evaluate(() => window.__house.player.x) - px0) > 0.01) bad('읽는 중인데 걸어짐');
+      await page.keyboard.press('KeyE');
+      const shut = await page.waitForFunction(() => !window.__house.modal, null, { timeout: 30000 }).then(() => true).catch(() => false);
+      if (!shut) bad('E 를 눌러도 편지를 못 내려놓음');
+      // 책: 책상 위 일기장을 펴고 → 로 넘긴다
+      await page.evaluate(() => { const H = window.__house; H.teleport(3.02, 4.35, 1.62, Math.PI / 2); H.look(Math.PI / 2, -0.5); });
+      await page.waitForTimeout(800);
+      await page.evaluate(() => window.__house.openNear());
+      await page.waitForFunction(() => window.__house.reader.isOpen && document.querySelector('.rd-flow'), null, { timeout: 60000 }).catch(() => {});
+      const p1 = await page.evaluate(() => document.getElementById('rdPage').textContent);
+      await page.keyboard.press('ArrowRight'); await page.waitForTimeout(400);
+      const p2 = await page.evaluate(() => document.getElementById('rdPage').textContent);
+      const total = +(p1.split('/ ')[1] || 0), shown = p1.includes('–') ? 2 : 1;
+      if (!total || (total > shown && p1 === p2)) bad(`책 쪽 넘기기 안 됨 (${p1} → ${p2})`);
+      await page.screenshot({ path: path.join(outDir, 'reader-book.png'), animations: 'disabled', timeout: 60000 });
+      await page.click('#rdClose');
+      await page.waitForFunction(() => !window.__house.modal, null, { timeout: 30000 }).catch(() => bad('내려놓기 단추로 안 닫힘'));
       // 직전 자리: 새로고침하면 같은 자리, 조작법 창은 다시 안 뜬다
       await page.evaluate(() => { window.__house.teleport(-1.0 * 1.5, 2.9 * 1.5, -1.5 * 1.5, 2.2); });
       await page.keyboard.down('KeyW'); await page.waitForTimeout(300); await page.keyboard.up('KeyW');

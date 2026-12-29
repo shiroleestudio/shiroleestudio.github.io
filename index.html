@@ -22,7 +22,7 @@
   <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
   <link rel="alternate" type="application/atom+xml" title="이시로스튜디오 소식" href="feed.xml">
   <link rel="stylesheet" href="assets/site.css">
-  <link rel="stylesheet" href="building/building.css?v=0.24.0">
+  <link rel="stylesheet" href="building/building.css?v=0.25.0">
   <script type="application/ld+json">{"@context": "https://schema.org", "@type": "Organization", "name": "이시로스튜디오", "alternateName": ["shiroleestudio", "아기토끼 시로"], "url": "https://shiroleestudio.com/", "logo": "https://shiroleestudio.com/assets/apple-touch-icon.png", "email": "shiroleestudio@gmail.com", "sameAs": ["https://www.youtube.com/@shiroleebunny", "https://github.com/shiroleestudio"]}</script>
 </head>
 <body class="home-page">
@@ -34,7 +34,7 @@
 <main id="main" class="home">
 <section class="house" aria-labelledby="hi">
   <h1 id="hi" class="sr">이시로스튜디오: 아기토끼 이시로와 함께하는 작은 공방</h1>
-  <p class="sr">1층 찻집, 2층 화실과 공방, 3층 다락의 놀이방과 천문대, 루프탑, 그리고 한가운데 블랙홀이 도는 지하실. 방에 다가가 이름을 누르면 그 작품으로 들어갑니다.</p>
+  <p class="sr">1층 찻집, 2층 화실과 공방, 3층 다락의 놀이방과 천문대, 루프탑, 그리고 한가운데 블랙홀이 도는 지하실. 메뉴는 집 안 물건이에요. 일기장·작품 도감·소식지·편지·수첩에 다가가 집어 들면 눈앞에서 펼쳐 읽어요.</p>
   <div class="stage" id="stage">
     <canvas id="scene" aria-label="시로가 사는 3층 오두막. 1인칭으로 걸어 다니며 방에 다가가면 작품 이름이 뜬다. 둘러보기 단추로 돌려 볼 수 있다" role="img"></canvas>
     <div class="labels" id="labels"></div>
@@ -42,14 +42,12 @@
     <div class="hud" id="hud">
       <button class="hud-btn hud-help" id="helpBtn" type="button" aria-label="조작법 보기">?</button>
       <button class="hud-btn hud-full" id="fullBtn" type="button" hidden>전체 화면</button>
-      <div class="hud-stick" id="hudStick" aria-hidden="true"><div class="base"><div class="knob"></div></div></div>
-      <button class="hud-btn hud-open" id="hudOpen" type="button" hidden>열기</button>
     </div>
     <div class="tut" id="tut" role="dialog" aria-modal="true" aria-labelledby="tutTitle" hidden>
       <div class="tut-box">
         <h2 id="tutTitle" class="serif">시로의 집 둘러보기</h2>
         <ul id="tutList"></ul>
-        <p class="tut-way">현관으로 들어가면 1층 찻집, 서쪽 벽 계단으로 2층과 루프탑, 집 서쪽 바깥 돌계단으로 지하실에 가요.</p>
+        <p class="tut-way">울타리 문 옆 우편함에 편지가 있어요. 현관으로 들어가면 1층 찻집, 서쪽 벽 계단으로 2층과 루프탑, 집 서쪽 바깥 돌계단으로 지하실에 가요.</p>
         <button class="btn fill" id="tutGo" type="button">시작하기</button>
       </div>
     </div>
@@ -62,34 +60,42 @@
     </div>
     <div class="fallback"><img src="building/house.webp" alt="시로의 집 — 1층 찻집, 2층 화실과 공방, 3층 놀이방과 천문대" width="1200" height="715"><p>이 브라우저에서는 3D 그림을 그릴 수 없어요. 아래 목록에서 골라 주세요.</p></div>
   </div>
-  <div class="pad" id="pad" aria-hidden="true">
-    <div class="pad-stick" id="padStick"><div class="base"><div class="knob"></div></div><small>걷기</small></div>
-    <div class="pad-look" id="padLook"><div class="touch"></div><small>둘러보기 · 톡 치면 열기</small></div>
+  <!-- 폰에서는 집 전체가 휴대 게임기(v0.25.0, 두호 2026-12-29): 세로는 화면 아래, 가로는 화면 양옆에 단추. 그림은 building.css '휴대 게임기' -->
+  <div class="gb gb-l" id="gbL" aria-hidden="true">
+    <button type="button" class="gb-sh" data-k="L" tabindex="-1">L</button>
+    <div class="gb-dpad" id="gbDpad"><i class="u"></i><i class="r"></i><i class="d"></i><i class="l"></i><b></b></div>
+    <button type="button" class="gb-sm" data-k="select" tabindex="-1">SELECT</button>
+  </div>
+  <div class="gb gb-r" id="gbR" aria-hidden="true">
+    <button type="button" class="gb-sh" data-k="R" tabindex="-1">R</button>
+    <div class="gb-ab"><button type="button" class="gb-b" data-k="B" tabindex="-1">B</button><button type="button" class="gb-a" data-k="A" tabindex="-1">A</button></div>
+    <div class="gb-look" id="gbLook"><span>둘러보기</span></div>
+    <button type="button" class="gb-sm" data-k="start" tabindex="-1">START</button>
   </div>
   <nav class="rooms" aria-label="시로의 집 방 목록">
     <h2>시로의 집 방 목록</h2>
-    <h3>1층 찻집</h3>
+    <h3>마당·1층 찻집</h3>
     <ul>
-      <li><a href="coffee/index.html">찻집 · 커피 레시피</a><small>시로가 커피를 내리는 자리</small></li>
-      <li><a href="tea/">찻집 · 시로의 차</a><small>찻잎과 탕별 시간, 탕 타이머</small></li>
-      <li><a href="support/">카운터 · 문의</a><small>버그 신고, 제안은 여기로</small></li>
-      <li><a href="news/">칠판 · 소식</a><small>오늘의 메뉴처럼 새 소식</small></li>
+      <li><a href="support/">우편함 · 문의 편지</a><small>울타리 문 옆 우편함. 버그 신고, 제안은 여기로</small></li>
+      <li><a href="coffee/index.html">찻집 · 커피 레시피 수첩</a><small>가운데 탁자 위 수첩</small></li>
+      <li><a href="tea/">찻집 · 시로의 차</a><small>안쪽 탁자의 차 카드. 찻잎과 탕별 시간, 탕 타이머</small></li>
+      <li><a href="news/">칠판 · 시로 소식</a><small>칠판에 꽂힌 소식지</small></li>
     </ul>
     <h3>2층 갤러리</h3>
     <ul>
-      <li><a href="works/timeline/">화실 · 타임라인</a><small>벽에 길게 걸린 역사 연표</small></li>
-      <li><a href="works/#lab">공방 · 실험실</a><small>작업대 위의 작은 도구들</small></li>
-      <li><a href="about/">작업 노트 · 시로 이야기</a><small>스튜디오가 생긴 이야기</small></li>
+      <li><a href="works/timeline/">화실 · 연표 두루마리</a><small>보조탁자 위 두루마리, 거의 모든 것의 연표</small></li>
+      <li><a href="works/">공방 · 작품 도감</a><small>작업대 위 도감, 만드는 것 모두</small></li>
+      <li><a href="about/">작업 노트 · 시로 이야기</a><small>책상 위 일기장, 스튜디오가 생긴 이야기</small></li>
     </ul>
     <h3>3층 다락·루프탑</h3>
     <ul>
-      <li><a href="works/">천문대 · 우주 작품</a><small>지붕 위 돔의 망원경</small></li>
-      <li><a href="works/space-surfer/">놀이방 · 스페이스서퍼</a><small>장난감 로켓과 블록</small></li>
-      <li><a href="https://www.youtube.com/@shiroleebunny">루프탑 · 시로 채널</a><small>밤하늘을 보는 자리</small></li>
+      <li><a href="works/">천문대 · 작품 도감</a><small>지붕 위 돔의 망원경</small></li>
+      <li><a href="works/space-surfer/">놀이방 · 스페이스서퍼</a><small>깔개 위 휴대 게임기로 바로 하기</small></li>
+      <li><a href="https://www.youtube.com/@shiroleebunny">루프탑 · 시로 채널</a><small>데크 탁자 위 엽서 한 장</small></li>
     </ul>
   </nav>
   <div class="bar">
-    <p class="hint">클릭하면 마우스로 둘러보고(Esc 로 풀기), WASD·방향키로 걸어요. 방에 다가가면 이름이 떠요</p>
+    <p class="hint">클릭하면 마우스로 둘러보고(Esc 로 풀기), WASD·방향키로 걸어요. 물건에 다가가면 이름이 뜨고, E·클릭으로 집어 읽어요</p>
   </div>
 </section>
 </main>
@@ -102,6 +108,6 @@
     if(!ok) document.getElementById('stage').classList.add('nowebgl'); })();
 </script>
 <script type="importmap">{"imports":{"three":"./assets/vendor/three/three.module.min.js"}}</script>
-<script type="module" src="building/building.js?v=0.24.0"></script>
+<script type="module" src="building/building.js?v=0.25.0"></script>
 </body>
 </html>
