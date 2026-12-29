@@ -498,7 +498,7 @@ stage.addEventListener('pointerup', (e) => { if (walkRelease(e) && moved < 8 && 
 stage.addEventListener('pointercancel', walkRelease);
 // ---- 휴대 게임기 단추 (폰, v0.25.0 — 두호 2026-12-29 '세로는 세로형 휴대 게임기, 가로는 가로형 휴대 게임기처럼 버튼을 꾸며 배치') ----
 // 세로: 화면 아래 왼쪽 십자키·오른쪽 A·B·아래 SELECT·START. 가로: 3:2 화면 양옆(왼쪽 십자키·L, 오른쪽 A·B·R).
-// 십자키 = 걷기(누른 자리만큼, 대각선도), 화면 끌기 = 둘러보기, L·R 누르고 있기 = 왼쪽·오른쪽으로 돌기,
+// 십자키 = 걷기(누른 자리만큼, 대각선도), 화면 끌기·둘러보기 판(#gbLook) = 둘러보기, L·R 누르고 있기 = 왼쪽·오른쪽으로 돌기,
 // A = 집기·열기(책은 다음 쪽, 게임 중엔 잡기), B = 내려놓기·닫기, START = 전체 화면(집 전체), SELECT = 조작법.
 // 읽는 중에는 십자키 왼쪽·오른쪽이 쪽 넘기기. (v0.14.0~v0.24.0 의 세로 고정 스틱·터치패드, 가로 반투명 스틱·열기 단추를 대신한다)
 const gbDpad = document.getElementById('gbDpad');
@@ -546,6 +546,28 @@ for (const btn of document.querySelectorAll('.gb [data-k]')) {
   btn.addEventListener('contextmenu', (e) => e.preventDefault());
 }
 for (const el of document.querySelectorAll('.gb')) el.addEventListener('contextmenu', (e) => e.preventDefault());
+// 둘러보기 터치 영역(두호 2026-12-29 '그래도 시선 돌리는 영역은 만들어야지'): 끌면 둘러보기, 톡 = A 와 같다. 화면 끌기도 그대로 된다
+const gbLook = document.getElementById('gbLook');
+let lookPadId = null, lookPadX = 0, lookPadY = 0, lookPadMoved = 0, lookPadAt = 0;
+if (gbLook) {
+  gbLook.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    if (lookPadId !== null || modalOpen()) return;
+    touched();
+    try { gbLook.setPointerCapture(e.pointerId); } catch (_) { /* 합성 이벤트 */ }
+    lookPadId = e.pointerId; lookPadX = e.clientX; lookPadY = e.clientY; lookPadMoved = 0; lookPadAt = performance.now(); gbLook.classList.add('on');
+  });
+  gbLook.addEventListener('pointermove', (e) => {
+    if (e.pointerId !== lookPadId) return;
+    touched();
+    const dx = e.clientX - lookPadX, dy = e.clientY - lookPadY;
+    lookPadX = e.clientX; lookPadY = e.clientY; lookPadMoved += Math.abs(dx) + Math.abs(dy);
+    const k = 0.0055;                                       // 영역이 화면보다 작아 화면 끌기(0.0032)보다 빠르게
+    wYaw -= dx * k; wPitch = Math.min(0.9, Math.max(-0.9, wPitch - dy * k * 0.7)); dirty = true;
+  });
+  const rel = (e, tap) => { if (e.pointerId !== lookPadId) return; lookPadId = null; gbLook.classList.remove('on'); if (tap && lookPadMoved < 8 && performance.now() - lookPadAt < 400) gbPress('A'); };
+  gbLook.addEventListener('pointerup', (e) => rel(e, true)); gbLook.addEventListener('pointercancel', (e) => rel(e, false));
+}
 // 터치 기기 판정은 maxTouchPoints 로(S펜 폰처럼 hover:hover 를 내는 기기가 있어 hover 만으로는 패드가 안 뜬다 — 두호 2026-11-26). <html class="touch"> 를 CSS 가 본다
 const TOUCH = navigator.maxTouchPoints > 0 || matchMedia('(any-pointer: coarse)').matches;
 if (TOUCH) document.documentElement.classList.add('touch');
@@ -849,7 +871,8 @@ const seen = () => store.get('hub:tutorial') === '1';
 function modalOpen() { return (tutEl && !tutEl.hidden) || (popEl && !popEl.hidden) || (game && game.offering) || (reader && reader.isOpen) || (items && items.holding); }
 let modalReturn = null;
 function pauseInput() {                                                        // 창이 뜨면 걷던 것·누르던 것을 모두 놓는다
-  keys.clear(); joy.f = joy.r = 0; turnAxis = 0; joyId = lookId = padStickId = null;
+  keys.clear(); joy.f = joy.r = 0; turnAxis = 0; joyId = lookId = padStickId = lookPadId = null;
+  if (gbLook) gbLook.classList.remove('on');
   if (joyEl) joyEl.hidden = true;
   if (gbDpad) gbDpad.dataset.dir = '';
   if (document.pointerLockElement && document.exitPointerLock) document.exitPointerLock();

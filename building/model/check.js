@@ -76,6 +76,11 @@ srv.listen(0, async () => {
       const lb = await page.evaluate(() => { const b = document.querySelector('.gb [data-k="L"]').getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; });
       await page.mouse.move(lb.x, lb.y); await page.mouse.down(); await page.waitForTimeout(500); await page.mouse.up();
       if (Math.abs(await page.evaluate(() => window.__house.yaw) - p0.yaw) < 0.05) bad(`${name} L 로 안 돌아짐`);
+      const lk = await page.evaluate(() => { const b = document.getElementById('gbLook').getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2, w: b.width, h: b.height }; });
+      if (lk.w < 40 || lk.h < 30) bad(`${name} 둘러보기 영역이 너무 작음 (${lk.w}x${lk.h})`);
+      const y1 = await page.evaluate(() => window.__house.yaw);
+      await page.mouse.move(lk.x - 20, lk.y); await page.mouse.down(); await page.mouse.move(lk.x + 20, lk.y, { steps: 5 }); await page.mouse.up();
+      if (Math.abs(await page.evaluate(() => window.__house.yaw) - y1) < 0.05) bad(`${name} 둘러보기 영역을 끌어도 안 돌아감`);
       if (name === 'phone-land') {   // A = 집어 읽기, 십자키 → = 다음 쪽, B = 내려놓기
         const tap = async (sel) => { const c = await page.evaluate((sel) => { const b = document.querySelector(sel).getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; }, sel); await page.mouse.click(c.x, c.y); };
         await page.evaluate(() => { const H = window.__house; H.teleport(3.02, 4.35, 1.62, Math.PI / 2); H.look(Math.PI / 2, -0.5); });

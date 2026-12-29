@@ -153,6 +153,14 @@ html.touch .home-page .gb{display:flex;flex:1 1 50%;min-width:0;flex-direction:c
 .gb-a,.gb-b{position:absolute;width:54px;height:54px;border-radius:50%;border:0;background:#4a5e4f;color:#e9e1cc;box-shadow:0 3px 0 #2c3a30}
 .gb-a{right:2px;top:4px}.gb-b{left:2px;bottom:4px}
 .gb button.on{transform:translateY(2px);box-shadow:none}
+/* 둘러보기 터치 영역: 몸체에 판 오목한 판(끌면 둘러보기, 톡 = A) */
+.gb-look{position:relative;flex:none;width:112px;height:70px;border-radius:14px;background:#ddd3bc;box-shadow:inset 0 2px 4px rgba(0,0,0,.18),inset 0 -1px 0 rgba(255,255,255,.6);
+  touch-action:none;display:flex;align-items:center;justify-content:center;font:600 10px/1 system-ui,sans-serif;letter-spacing:.1em;color:#a39780}
+.gb-look::before,.gb-look::after{content:"";position:absolute;left:50%;top:50%;background:#c4b89f}
+.gb-look::before{width:16px;height:1px;margin-left:-8px}
+.gb-look::after{width:1px;height:16px;margin-top:-8px}
+.gb-look span{position:absolute;bottom:7px}
+.gb-look.on{background:#d3c8ae}
 /* 세로: 화면 16:10 + 아래 단추 두 덩이 */
 @media(orientation:portrait){
   html.touch .home-page .stage{aspect-ratio:16/10;height:auto;min-height:0}
@@ -161,8 +169,10 @@ html.touch .home-page .gb{display:flex;flex:1 1 50%;min-width:0;flex-direction:c
   html.touch .home-page .gb-dpad{width:136px;height:136px}
   html.touch .home-page .gb-ab{width:148px;height:116px}
   html.touch .home-page .gb-a,html.touch .home-page .gb-b{width:62px;height:62px;font-size:15px}
-  /* 아래 오른쪽 스피커 구멍(장식) */
-  html.touch .home-page .house::after{content:"";position:absolute;right:30px;bottom:34px;width:64px;height:44px;transform:rotate(-28deg);pointer-events:none;
+  html.touch .home-page .gb-look{width:min(168px,92%);height:clamp(80px,20vh,190px);order:5}
+  html.touch .home-page .gb-r .gb-sm{order:4}
+  /* 아래 왼쪽 스피커 구멍(장식) */
+  html.touch .home-page .house::after{content:"";position:absolute;left:44px;bottom:30px;width:64px;height:44px;transform:rotate(-28deg);pointer-events:none;
     background:repeating-linear-gradient(90deg,#b5aa92 0 5px,transparent 5px 12px);border-radius:3px;opacity:.8}
 }
 @media(orientation:portrait) and (max-height:700px){html.touch .home-page .house::after{display:none}}
@@ -173,9 +183,12 @@ html.touch .home-page .gb{display:flex;flex:1 1 50%;min-width:0;flex-direction:c
   html.touch .home-page .stage{order:2;flex:0 0 auto;height:100%;width:auto;aspect-ratio:3/2;min-height:0;max-width:calc(100% - 250px);border-width:10px}
   html.touch .home-page .gb-l{order:1}
   html.touch .home-page .gb-r{order:3}
-  html.touch .home-page .gb{flex:1 1 0;padding:4px 0;justify-content:space-between}
+  html.touch .home-page .gb{flex:1 1 0;padding:4px 0;justify-content:space-between;gap:4px}
+  html.touch .home-page .gb-ab{height:92px}
+  html.touch .home-page .gb-look{flex:1 1 auto;min-height:40px;max-height:120px;width:min(116px,92%)}
+  html.touch .home-page .gb-look span{display:none}
 }
-@media(orientation:landscape) and (max-height:340px){.gb-dpad{width:96px;height:96px}.gb-ab{width:112px;height:84px}.gb-a,.gb-b{width:46px;height:46px}}
+@media(orientation:landscape) and (max-height:340px){.gb-sh{height:20px}.gb-dpad{width:96px;height:96px}.gb-ab{width:112px;height:84px}.gb-a,.gb-b{width:46px;height:46px}}
 :fullscreen.house,:-webkit-full-screen.house{margin:0;border-radius:0}
 /* ---- 시로의 카운터(1층 카운터 게임, v0.24.0): 무대 안 HUD. 둥근 반투명, 장면을 덜 가리게 ---- */
 .cg{position:absolute;inset:0;pointer-events:none;z-index:6}
