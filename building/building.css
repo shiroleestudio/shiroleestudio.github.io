@@ -164,18 +164,24 @@ html.touch .home-page .gb{display:flex;flex:1 1 50%;min-width:0;flex-direction:c
 /* 세로: 화면 3:2 + 아래 단추 두 덩이 */
 @media(orientation:portrait){
   html.touch .home-page .stage{aspect-ratio:3/2;height:auto;min-height:0;border-width:9px}   /* 16:10 → 3:2, 테두리 12 → 9 px(두호 2026-12-30 '화면 조금만 키워') */
-  html.touch .home-page .house{flex:1 1 auto;position:relative;margin:4px 4px 8px;padding:10px 10px 8px}
-  html.touch .home-page .gb{padding-top:clamp(12px,5vh,48px);justify-content:flex-start;gap:clamp(10px,3vh,26px)}
+  /* 게임기가 보이는 화면 높이(브라우저 주소줄 뺀 100svh) 안에 다 들어가게: 위 화면 + 아래 단추 칸(남는 높이), 둘러보기 판이 늘고 준다(2026-12-30 두호 폰 캡처에서 START 가 잘림) */
+  html.touch .home-page{height:100vh;height:100svh;min-height:0}
+  html.touch .home-page .house{flex:1 1 auto;min-height:0;position:relative;margin:4px 4px 8px;padding:10px 10px 8px;
+    display:grid;grid-template-columns:1fr 1fr;grid-template-rows:auto minmax(0,1fr)}
+  html.touch .home-page .stage{grid-column:1 / -1}
+  html.touch .home-page .gb{min-height:0;padding-top:clamp(8px,3vh,40px);justify-content:flex-start;gap:clamp(6px,2.2vh,22px)}
   html.touch .home-page .gb-dpad{width:136px;height:136px}
   html.touch .home-page .gb-ab{width:148px;height:116px}
   html.touch .home-page .gb-a,html.touch .home-page .gb-b{width:62px;height:62px;font-size:15px}
-  html.touch .home-page .gb-look{width:min(168px,92%);height:clamp(80px,20vh,190px);order:3;margin-top:-12px}   /* A·B 바로 아래(두호 2026-12-30 '상하 간격 좁혀') */
+  html.touch .home-page .gb-look{width:min(168px,92%);flex:1 1 auto;height:auto;min-height:56px;max-height:190px;order:3;margin-top:-12px}   /* A·B 바로 아래(두호 2026-12-30 '상하 간격 좁혀') */
   html.touch .home-page .gb-r .gb-sm{order:4}
   /* 아래 왼쪽 스피커 구멍(장식) */
   html.touch .home-page .house::after{content:"";position:absolute;left:44px;bottom:30px;width:64px;height:44px;transform:rotate(-28deg);pointer-events:none;
     background:repeating-linear-gradient(90deg,#b5aa92 0 5px,transparent 5px 12px);border-radius:3px;opacity:.8}
 }
 @media(orientation:portrait) and (max-height:700px){html.touch .home-page .house::after{display:none}}
+@media(orientation:portrait) and (max-height:660px){html.touch .home-page .gb-dpad{width:112px;height:112px}html.touch .home-page .gb-ab{width:128px;height:96px}
+  html.touch .home-page .gb-a,html.touch .home-page .gb-b{width:52px;height:52px}html.touch .home-page .gb-look{margin-top:-4px}}
 /* 가로: 머리말·꼬리말 없이 게임기만. 화면은 3:2 로 좁히고 왼쪽 십자키·L, 오른쪽 A·B·R */
 @media(orientation:landscape){
   html.touch .home-page>header,html.touch .home-page>footer,html.touch .home-page .bar{display:none}
