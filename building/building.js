@@ -27,7 +27,7 @@ const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
 // item: kind(모양, items.js 의 MAKERS), at [x, z](three 세계 좌표 m), top(아래로 광선을 쏘기 시작할 높이 — 그 아래 처음 닿는 면에 놓인다), ry(돌림). wall 이면 y 높이에 세운다.
 // verb: 이름표에 뜨는 동사. view: book·notice·letter·scroll·postcard·app·handheld.
 const ROOMS = [
-  { id: 'cafe',    floor: 1, name: '찻집 · 커피 레시피 수첩', note: '시로의 커피 레시피', href: 'coffee/index.html', view: 'app', verb: '펼치기',
+  { id: 'cafe',    floor: 1, name: '찻집 · 커피 레시피 수첩', note: '시로의 커피 레시피', href: 'coffee/', view: 'app', verb: '펼치기',
     item: { kind: 'notebook', at: [-0.82, 0.52], top: 1.6, ry: 0.35 } },                                    // 가운데 둥근 탁자(모델 cafe 탁자 둘째)
   { id: 'tea', anchor: 'cafe', floor: 1, name: '찻집 · 시로의 차', note: '찻잎과 탕별 시간, 탕 타이머', href: 'tea/', view: 'app', verb: '펼치기',
     item: { kind: 'teacard', at: [-1.42, -1.62], top: 1.6, ry: 2.7 } },                                    // 북서쪽 둥근 탁자
