@@ -102,10 +102,10 @@ footer.slim a{color:var(--ink-2)}
 .pop-ext{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px;text-align:center}
 .pop-ext[hidden]{display:none}
 .pop-ext .btn{padding:10px 18px}
-/* 작은 무대(세로 폰 16:10, 가로 폰)에서는 창 여백·글자를 줄인다 */
+/* 작은 무대(세로 폰 3:2, 가로 폰)에서는 창 여백·글자를 줄인다 */
 @media(max-height:520px),(max-width:600px){.tut,.pop{padding:6px}.tut-box{padding:12px 14px}.tut-box h2{font-size:16px;margin:0 0 6px}.tut-box ul{font-size:13px;line-height:1.55;margin:0 0 6px}.tut-way{font-size:12px;margin:0 0 8px}.tut-box .btn{padding:7px;font-size:14px}.pop-head{padding:4px 6px 4px 10px;gap:8px}.pop-head b{font-size:14px}.pop-head a{font-size:12px}.pop-head button{padding:5px 10px;font-size:13px}}
 html.touch .home-page .stage .tut-box ul{font-size:13px}
-@media(orientation:portrait){html.touch .home-page .tut-way{display:none}}   /* 세로 폰 16:10 무대에 들어가게 */
+@media(orientation:portrait){html.touch .home-page .tut-way{display:none}}   /* 세로 폰 3:2 무대에 들어가게 */
 /* ---- 게임 속 UI 창(두호 2026-12-20 '너무 네모남, 라운드·더 작게, 시스템상 오브젝트로 게임 내에'): 장면을 가리지 않는 옅은 막 위에 둥근 반투명 패널 ---- */
 .tut,.pop{background:color-mix(in srgb,var(--ink) 16%,transparent);padding:18px}
 .tut-box,.pop-box{border:1px solid color-mix(in srgb,var(--ink) 30%,transparent);border-radius:18px;background:color-mix(in srgb,var(--paper) 92%,transparent);box-shadow:0 10px 30px rgba(20,10,30,.35),0 0 0 4px color-mix(in srgb,var(--paper) 30%,transparent);overflow:hidden}
@@ -161,10 +161,10 @@ html.touch .home-page .gb{display:flex;flex:1 1 50%;min-width:0;flex-direction:c
 .gb-look::after{width:1px;height:16px;margin-top:-8px}
 .gb-look span{position:absolute;bottom:7px}
 .gb-look.on{background:#d3c8ae}
-/* 세로: 화면 16:10 + 아래 단추 두 덩이 */
+/* 세로: 화면 3:2 + 아래 단추 두 덩이 */
 @media(orientation:portrait){
-  html.touch .home-page .stage{aspect-ratio:16/10;height:auto;min-height:0}
-  html.touch .home-page .house{flex:1 1 auto;position:relative}
+  html.touch .home-page .stage{aspect-ratio:3/2;height:auto;min-height:0;border-width:9px}   /* 16:10 → 3:2, 테두리 12 → 9 px(두호 2026-12-30 '화면 조금만 키워') */
+  html.touch .home-page .house{flex:1 1 auto;position:relative;margin:4px 4px 8px;padding:10px 10px 8px}
   html.touch .home-page .gb{padding-top:clamp(12px,5vh,48px);justify-content:flex-start;gap:clamp(10px,3vh,26px)}
   html.touch .home-page .gb-dpad{width:136px;height:136px}
   html.touch .home-page .gb-ab{width:148px;height:116px}
@@ -310,7 +310,7 @@ html.touch .home-page .stage.cg-on .hud-help,html.touch .home-page .stage.cg-on 
 .rd-close{background:#f2e9d3;color:#3a2c22;border-color:#f2e9d3;font-weight:600}
 .rd-close kbd{font:600 11px/1 system-ui,sans-serif;border:1px solid rgba(58,44,34,.45);border-radius:3px;padding:1px 4px;margin-left:4px}
 html.touch .rd-close kbd{display:none}
-/* 세로 폰: 16:10 무대는 읽기엔 작아서 화면 전체를 덮는다 */
+/* 세로 폰: 3:2 무대는 읽기엔 작아서 화면 전체를 덮는다 */
 @media(orientation:portrait){html.touch .reader{position:fixed;z-index:60}}
 @media(max-width:600px){.rd-title{display:none}.rd-bar{gap:6px;padding:4px 8px 8px}.rd-btn{padding:6px 10px}}
 @media(max-height:520px){.rd-wrap{padding:8px 8px 2px}.rd-bar{padding:2px 8px 6px}}

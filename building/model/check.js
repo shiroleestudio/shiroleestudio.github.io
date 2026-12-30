@@ -63,8 +63,8 @@ srv.listen(0, async () => {
     // 폰: 휴대 게임기(v0.25.0). 세로 = 16:10 화면 + 아래 단추, 가로 = 3:2 화면 + 양옆 단추. PC 는 단추 없음
     if (name.startsWith('phone')) {
       if (!st.gb) bad(`${name} 에 게임기 단추가 없음`);
-      const want = name === 'phone' ? 1.6 : 1.5;
-      if (Math.abs(st.ratio - want) > 0.05) bad(`${name} 화면 비율 ${st.ratio.toFixed(2)} (${want} 이어야)`);
+      const want = 1.5;   // 세로·가로 모두 3:2 (v0.25.1)
+      if (Math.abs(st.ratio - want) > 0.05) bad(`${name} 화면 비율 ${st.ratio.toFixed(2)} (3:2 이어야)`);
       if (st.gbBottom > st.inner + 1 || st.gbRight > st.innerW + 1) bad(`${name} 게임기 단추가 화면 밖`);
       if (name === 'phone') await page.screenshot({ path: path.join(outDir, 'phone-page.png'), animations: 'disabled', timeout: 60000 });
       // 십자키 위 = 앞으로 걷기, L 누르고 있기 = 왼쪽으로 돌기
