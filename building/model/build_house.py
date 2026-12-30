@@ -224,7 +224,7 @@ def stairs(grp, matkeys, x0, x1, ya, yb, z0, z1, n, base=None, thin=False):
     if thin:   # 양옆 옆판(계단 옆 널)
         L = math.hypot(yb - ya, z1 - z0)
         for xx in (x0 + 0.03, x1 - 0.03):
-            box(grp, 'wood2', (xx, (ya + yb) / 2, (z0 + z1) / 2 - 0.12), (0.05, L, 0.3), rot=(-math.atan2(z1 - z0, yb - ya), 0, 0))
+            box(grp, 'wood2', (xx, (ya + yb) / 2, (z0 + z1) / 2 - 0.12), (0.05, L, 0.3), rot=(math.atan2(z1 - z0, yb - ya), 0, 0))   # +각: X축 회전은 +Y 끝을 올린다(2026-12-30 고침 — 전엔 거꾸로 기울어 벽·데크를 뚫었다)
 
 def _rot(r):
     if r is None:
@@ -460,7 +460,7 @@ for g, (ya, yb, za, zb, n) in ((gS1, ST12), (gS2, ST23)):
         y = ya + (yb - ya) * t; z = za + (zb - za) * t
         box(g, 'wood2', (SX1 + 0.04, y, z + 0.45), (0.06, 0.06, 0.9))
     L = math.hypot(yb - ya, zb - za)
-    box(g, 'beam', (SX1 + 0.04, (ya + yb) / 2, (za + zb) / 2 + 0.9), (0.07, L * 0.9, 0.07), rot=(-math.atan2(zb - za, yb - ya), 0, 0))
+    box(g, 'beam', (SX1 + 0.04, (ya + yb) / 2, (za + zb) / 2 + 0.9), (0.07, L * 0.9, 0.07), rot=(math.atan2(zb - za, yb - ya), 0, 0))   # 손잡이도 계단과 같은 쪽으로(2026-12-30 고침)
 # 2층 계단 구멍 동쪽 난간 (1층 계단 머리 둘레)
 for t in (0.0, 0.5, 1.0):
     y = HOLE12[2] + (1.6 - HOLE12[2]) * t

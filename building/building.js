@@ -369,7 +369,7 @@ const LM_BOOST = 0.75;        // 라이트맵 세기 배율 (노을 해로 구�
 // 라이트맵(build_house.py 가 Cycles 로 구운 해 반사광 + 하늘빛, 두 번째 UV). 값은 /LM_SCALE 로 저장돼 있어 세기를 LM_SCALE 로 되돌린다.
 // 밤에는 달빛이라 치고 약하게·푸르게. 소품·나무는 라이트맵이 없어(uv1 없음) 정점 AO 만 쓴다.
 const LM_SCALE = 2.0;
-const lightMap = new THREE.TextureLoader().load(new URL('house.lightmap.webp', import.meta.url).href);
+const lightMap = new THREE.TextureLoader().load(new URL('house.lightmap.webp?v=0.25.3', import.meta.url).href);
 lightMap.colorSpace = THREE.SRGBColorSpace; lightMap.flipY = false; lightMap.anisotropy = 4;
 lightMap.channel = 1;   // glTF TEXCOORD_1(uv1) 로 샘플링 — 기본 0 이면 색 텍스처 좌표로 아틀라스가 벽에 타일링돼 얼룩처럼 보인다
 const lmMats = [];
@@ -415,7 +415,7 @@ loading.className = 'loading';
 loading.textContent = '시로의 집을 짓는 중…';
 stage.appendChild(loading);
 
-new GLTFLoader().load(new URL('house.glb', import.meta.url).href, (gltf) => {
+new GLTFLoader().load(new URL('house.glb?v=0.25.3', import.meta.url)   /* 모델을 다시 구우면 ?v= 도 올린다(Pages 캐시) */.href, (gltf) => {
   house = gltf.scene;
   house.traverse((o) => {
     if (o.isMesh) {
@@ -978,7 +978,7 @@ function restorePos() {
 }
 addEventListener('pagehide', () => { if (house) savePos(true); });
 // 검토 스크립트(model/check.js)가 쓰는 손잡이. 사이트 기능이 아니다
-window.__house = { get player() { return player; }, get walking() { return true; }, get yaw() { return wYaw; }, get near() { return nearRoom; }, get blackhole() { return bhOn; }, get bhQ() { return bhQ; }, set bhQ(q) { bhQ = q; bhLock = true; bhResize(); }, get fade() { return fade; }, idle(start, dur) { IDLE.start = start; IDLE.dur = dur; }, teleport(x, y, z, yaw) { player.set(x, y, z); if (yaw !== undefined) wYaw = yaw; touched(); dirty = true; }, canStand, surfaceAt, look(yaw, pitch) { wYaw = yaw; wPitch = pitch; dirty = true; }, get modal() { return modalOpen(); }, openNear, closeModal, showTutorial, get game() { return game; }, get reader() { return reader; }, rooms: ROOMS };
+window.__house = { get player() { return player; }, get walking() { return true; }, get yaw() { return wYaw; }, get scene() { return scene; }, get camera() { return camera; }, get near() { return nearRoom; }, get blackhole() { return bhOn; }, get bhQ() { return bhQ; }, set bhQ(q) { bhQ = q; bhLock = true; bhResize(); }, get fade() { return fade; }, idle(start, dur) { IDLE.start = start; IDLE.dur = dur; }, teleport(x, y, z, yaw) { player.set(x, y, z); if (yaw !== undefined) wYaw = yaw; touched(); dirty = true; }, canStand, surfaceAt, look(yaw, pitch) { wYaw = yaw; wPitch = pitch; dirty = true; }, get modal() { return modalOpen(); }, openNear, closeModal, showTutorial, get game() { return game; }, get reader() { return reader; }, rooms: ROOMS };
 
 // 이름표(메뉴): 가까운 방 하나만, 그 자리 위에 뜬다
 function placeLabels() {
