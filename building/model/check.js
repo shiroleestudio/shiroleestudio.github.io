@@ -5,7 +5,7 @@
 // building.js 가 window.__house 로 내놓는 손잡이(teleport·canStand·surfaceAt·look)를 쓴다.
 const http = require('http'), fs = require('fs'), path = require('path');
 const { chromium } = require('playwright');
-const [dir, outDir] = process.argv.slice(2);
+const [dir, outDir, only] = process.argv.slice(2);      // only: 화면 이름 하나만(pc-wide·pc-tall·phone·phone-land). 넷을 따로 동시에 돌리면 빠르다
 if (!dir || !outDir) { console.error('사용: node check.js <저장소 뿌리> <출력 폴더>'); process.exit(2); }
 fs.mkdirSync(outDir, { recursive: true });
 const types = { html: 'text/html', js: 'text/javascript', css: 'text/css', glb: 'model/gltf-binary', png: 'image/png', svg: 'image/svg+xml', webp: 'image/webp' };
@@ -19,15 +19,15 @@ const S = 1.5;
 // 서 있을 수 있어야 하는 자리 [이름, x, y(발), z, yaw]
 const SPOTS = [
   ['마당', 0.8, 0, 6.6, 0], ['현관 앞', 0.8, 0, 3.0, 0], ['찻집', 0.0, 0.08, 0.5, 0.6],
-  ['계단 중간', -2.4, 1.5, -0.85, 0], ['2층', -1.0, 2.9, -1.5, 2.2], ['루프탑', -1.5, 5.6, 0.5, 2.6],
+  ['계단 중간', -2.4, 1.57, 0.0, 0], ['2층', -1.0, 2.9, -1.5, 2.2], ['루프탑', -1.5, 5.6, 0.5, 2.6],
   ['돌계단', -3.45, -2.3, -0.3, 0], ['지하실', 1.8, -4.2, 0.3, -2.0], ['블랙홀멍', 2.2, -4.2, -1.0, 1.99],
   ['도머 입구', -0.5, 5.6, 0.5, -1.57], ['다락', 1.2, 5.6, 0.3, 0.8], ['현관 포치', 0.8, 0, 4.2, 0],
 ].map(([n, x, y, z, yaw]) => [n, x * S, y * S, z * S, yaw]);
 // 막혀야 하는 자리 [이름, x, y, z]
-const WALLS = [['1층 벽', 2.95, 0.08, 0.0], ['지하 벽', 2.9, -4.2, 0.0], ['지하 긴 의자', 0.0, -4.2, 1.95], ['블랙홀', 0.0, -4.2, 0.0], ['2층 칸막이', 0.3, 2.9, -1.0], ['데크 밖', -0.3, 5.6, 0.0], ['2층 구멍', -2.4, 2.9, -1.0], ['울타리', 8.5, 0, 0], ['다락 낮은 쪽', 2.5, 5.6, 0.0], ['도머 옆벽', -0.3, 5.6, 1.3], ['포치 기둥', 0.1, 0, 3.5]].map(([n, x, y, z]) => [n, x * S, y * S, n === '지하 긴 의자' ? 3.05 : z * S]);   // 긴 의자는 크기 그대로 벽에 붙어 있다
+const WALLS = [['1층 벽', 2.95, 0.08, 0.0], ['지하 벽', 2.9, -4.2, 0.0], ['지하 긴 의자', 0.0, -4.2, 1.95], ['블랙홀', 0.0, -4.2, 0.0], ['2층 칸막이', 0.3, 2.9, -1.0], ['데크 밖', -0.3, 5.6, 0.0], ['2층 구멍', -2.4, 2.9, -0.2], ['울타리', 8.5, 0, 0], ['다락 낮은 쪽', 2.5, 5.6, 0.0], ['도머 옆벽', -0.3, 5.6, 1.3], ['포치 기둥', 0.1, 0, 3.5]].map(([n, x, y, z]) => [n, x * S, y * S, n === '지하 긴 의자' ? 3.05 : z * S]);   // 긴 의자는 크기 그대로 벽에 붙어 있다
 // 캡처: locator.screenshot 은 요소가 '안정'될 때까지 기다리는데 무거운 화면에서는 시간이 넘친다 → 무대 영역을 잘라 바로 찍는다
 const shot = async (page, file) => { const r = await page.evaluate(() => { const b = document.getElementById('stage').getBoundingClientRect(); return { x: b.x, y: b.y, width: b.width, height: b.height }; }); return page.screenshot({ path: file, clip: r, animations: 'disabled', timeout: 60000 }); };
-const SIZES = [['pc-wide', 1536, 700], ['pc-tall', 1280, 900], ['phone', 390, 844], ['phone-land', 844, 390]];
+const SIZES = [['pc-wide', 1536, 700], ['pc-tall', 1280, 900], ['phone', 390, 844], ['phone-land', 844, 390]].filter((z) => !only || z[0] === only);
 srv.listen(0, async () => {
   const port = srv.address().port;
   const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
@@ -101,12 +101,6 @@ srv.listen(0, async () => {
         await page.evaluate(([x, y, z, yaw]) => { window.__house.teleport(x, y, z, yaw); window.__house.look(yaw, 0.02); }, [x, y, z, yaw]);
         await page.waitForTimeout(400);
         await shot(page, path.join(outDir, `spot-${SPOTS.indexOf(SPOTS.find((s) => s[0] === label)) + 1}-${label}.png`));
-        if (label === '계단 중간') {
-          // 걸어서 올라가기: 1층 계단 아래에서 0.1 m 씩 옮기며(북 → 꼭대기에서 동쪽 2층 → 남 → 위 계단 → 북 → 동쪽 데크) 발높이가 2층(2.9)·루프탑(5.6)에 닿는지 (두호 2026-11-26 '계단이 그냥 통과돼')
-          const top = await page.evaluate(() => { const H = window.__house; const S = 1.5; const PATH = [[-2.4, 1.0], [-2.4, -2.1], [-1.0, -2.1], [-1.0, 1.0], [-2.4, 1.0], [-2.4, -2.0], [-1.7, -2.0]].map(([a, b]) => [a * S, b * S]); let [x, z] = PATH[0]; let y = 0.08 * S; H.teleport(x, y, z); const ys = []; for (let k = 1; k < PATH.length; k++) { const [tx, tz] = PATH[k]; const n = Math.ceil(Math.hypot(tx - x, tz - z) / 0.1); for (let i = 1; i <= n; i++) { const nx = x + (tx - x) * i / n, nz = z + (tz - z) * i / n; if (!H.canStand(nx, nz)) return { stop: [nx.toFixed(2), nz.toFixed(2)], y: y.toFixed(2), ys }; y = H.surfaceAt(nx, nz, y); H.teleport(nx, y, nz); } x = tx; z = tz; ys.push(+y.toFixed(2)); } return { ys }; });
-          if (top.stop || Math.abs(top.ys[2] - 2.9 * S) > 0.05 || Math.abs(top.ys[6] - 5.6 * S) > 0.05) bad(`걸어서 계단을 못 오름 ${JSON.stringify(top)}`);
-          await page.evaluate(([x, y, z, yaw]) => { window.__house.teleport(x, y, z, yaw); window.__house.look(yaw, 0.02); }, [x, y, z, yaw]);
-        }
         // 블랙홀은 창을 볼 때만 그려야 한다 (지하실 자리는 남쪽 벽을 보고, 블랙홀멍 자리는 북쪽 창을 본다)
         const bhOn = await page.evaluate(() => window.__house.blackhole);
         if (label === '블랙홀멍' && !bhOn) bad('블랙홀을 보는데 그려지지 않음');
@@ -142,6 +136,25 @@ srv.listen(0, async () => {
         const ok = await page.evaluate(([x, y, z]) => { const H = window.__house; H.teleport(0, y, 0); H.player.y = y; return H.canStand(x, z); }, [x, y, z]);
         if (ok) bad(`${label} 을 뚫고 지나감`);
       }
+      // 계단 오르내리기(v0.25.4): 찻집 → 계단 → 2층 계단참 → 화실 → 계단 → 데크 → 도머 → 다락, 그리고 되돌아오기를 0.1 m 씩 걸어 막힌 곳이 없는지
+      const stuck = await page.evaluate((S) => {
+        const H = window.__house, path = [[-1.7, 1.95], [-2.4, 1.85], [-2.4, -1.75], [-1.4, -1.75], [-0.6, -0.5], [-0.6, 1.8], [-2.4, 1.85], [-2.4, -1.75], [-1.2, -1.75], [-1.2, 0.5], [0.6, 0.5]].map((p) => [p[0] * S, p[1] * S]);
+        for (const pts of [path, [...path].reverse()]) {
+          let y = pts === path ? 0.08 * S : 5.6 * S;
+          H.teleport(pts[0][0], y, pts[0][1]);
+          for (let i = 1; i < pts.length; i++) {
+            const [ax, az] = pts[i - 1], [bx, bz] = pts[i], n = Math.ceil(Math.hypot(bx - ax, bz - az) / 0.1);
+            for (let k = 1; k <= n; k++) {
+              const x = ax + (bx - ax) * k / n, z = az + (bz - az) * k / n;
+              if (!H.canStand(x, z)) return `${pts === path ? '오르기' : '내려오기'} (${x.toFixed(2)}, ${y.toFixed(2)}, ${z.toFixed(2)})`;
+              y = H.surfaceAt(x, z, y); H.player.set(x, y, z);
+            }
+          }
+          if (Math.abs(y - (pts === path ? 5.6 : 0.08) * S) > 0.05) return `끝 높이 ${y.toFixed(2)}`;
+        }
+        return '';
+      }, S);
+      if (stuck) bad(`계단 길이 막힘: ${stuck}`);
       // 실제로 걷기: 마당에서 앞으로 3초 → 현관을 지나 찻집 안
       await page.evaluate(() => { window.__house.teleport(1.2, 0, 9.9, 0); window.__house.look(0, 0.02); });
       await page.keyboard.down('KeyW'); await page.waitForTimeout(1500); await page.keyboard.up('KeyW');
