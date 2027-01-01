@@ -13,7 +13,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from '../assets/vendor/three/addons/loaders/GLTFLoader.js';
 import { createBlackHole, BH } from './blackhole.js?v=0.25.0';   // 지하실 한가운데의 블랙홀 (building.js 와 함께 ?v= 를 올린다)
-import { createCounterGame } from './counter-game.js?v=0.25.0';  // 1층 카운터에서 하는 찻집 한 판 게임
+import { createCounterGame } from './counter-game.js?v=0.25.5';  // 1층 카운터에서 하는 찻집 한 판 게임
 import { createItems } from './items.js?v=0.25.0';                // 메뉴 = 집 안 물건(집어 들기)
 import { createReader } from './reader.js?v=0.25.0';              // 집어 든 물건을 읽는 화면
 
@@ -369,7 +369,7 @@ const LM_BOOST = 0.75;        // 라이트맵 세기 배율 (노을 해로 구�
 // 라이트맵(build_house.py 가 Cycles 로 구운 해 반사광 + 하늘빛, 두 번째 UV). 값은 /LM_SCALE 로 저장돼 있어 세기를 LM_SCALE 로 되돌린다.
 // 밤에는 달빛이라 치고 약하게·푸르게. 소품·나무는 라이트맵이 없어(uv1 없음) 정점 AO 만 쓴다.
 const LM_SCALE = 2.0;
-const lightMap = new THREE.TextureLoader().load(new URL('house.lightmap.webp?v=0.25.4', import.meta.url).href);
+const lightMap = new THREE.TextureLoader().load(new URL('house.lightmap.webp?v=0.25.5', import.meta.url).href);
 lightMap.colorSpace = THREE.SRGBColorSpace; lightMap.flipY = false; lightMap.anisotropy = 4;
 lightMap.channel = 1;   // glTF TEXCOORD_1(uv1) 로 샘플링 — 기본 0 이면 색 텍스처 좌표로 아틀라스가 벽에 타일링돼 얼룩처럼 보인다
 const lmMats = [];
@@ -415,7 +415,7 @@ loading.className = 'loading';
 loading.textContent = '시로의 집을 짓는 중…';
 stage.appendChild(loading);
 
-new GLTFLoader().load(new URL('house.glb?v=0.25.4', import.meta.url)   /* 모델을 다시 구우면 ?v= 도 올린다(Pages 캐시) */.href, (gltf) => {
+new GLTFLoader().load(new URL('house.glb?v=0.25.5', import.meta.url)   /* 모델을 다시 구우면 ?v= 도 올린다(Pages 캐시) */.href, (gltf) => {
   house = gltf.scene;
   house.traverse((o) => {
     if (o.isMesh) {
@@ -548,6 +548,10 @@ for (const btn of document.querySelectorAll('.gb [data-k]')) {
 for (const el of document.querySelectorAll('.gb')) el.addEventListener('contextmenu', (e) => e.preventDefault());
 // 둘러보기 터치 영역(두호 2026-12-29 '그래도 시선 돌리는 영역은 만들어야지'): 끌면 둘러보기, 톡 = A 와 같다. 화면 끌기도 그대로 된다
 const gbLook = document.getElementById('gbLook');
+// 감도는 판 크기에 맞춘다(두호 2027-01-01 '한쪽 끝에서 다른 끝으로 갈 때 시선이 약 180도'): 폭 전체 = 좌우 180도, 높이 전체 = 위아래 90도
+const LOOK_YAW = Math.PI, LOOK_PITCH = Math.PI / 2;
+let lookPadW = 168, lookPadH = 120;
+const lookPadAtEdge = (e) => { const b = gbLook.getBoundingClientRect(); return { x: Math.min(b.right, Math.max(b.left, e.clientX)), y: Math.min(b.bottom, Math.max(b.top, e.clientY)) }; };   // 손가락이 판 밖으로 미끄러져도 판 끝에서 멈춘다(한 번에 180도까지)
 let lookPadId = null, lookPadX = 0, lookPadY = 0, lookPadMoved = 0, lookPadAt = 0;
 if (gbLook) {
   gbLook.addEventListener('pointerdown', (e) => {
@@ -555,15 +559,15 @@ if (gbLook) {
     if (lookPadId !== null || modalOpen()) return;
     touched();
     try { gbLook.setPointerCapture(e.pointerId); } catch (_) { /* 합성 이벤트 */ }
+    lookPadW = gbLook.clientWidth || 168; lookPadH = gbLook.clientHeight || 120;
     lookPadId = e.pointerId; lookPadX = e.clientX; lookPadY = e.clientY; lookPadMoved = 0; lookPadAt = performance.now(); gbLook.classList.add('on');
   });
   gbLook.addEventListener('pointermove', (e) => {
     if (e.pointerId !== lookPadId) return;
     touched();
-    const dx = e.clientX - lookPadX, dy = e.clientY - lookPadY;
-    lookPadX = e.clientX; lookPadY = e.clientY; lookPadMoved += Math.abs(dx) + Math.abs(dy);
-    const k = 0.004;                                        // 영역이 화면보다 작아 화면 끌기(0.0032)보다 조금 빠르게. 0.0055 → 0.004(두호 2026-12-30 '감도 조금 낮춰')
-    wYaw -= dx * k; wPitch = Math.min(0.9, Math.max(-0.9, wPitch - dy * k * 0.7)); dirty = true;
+    const q = lookPadAtEdge(e), dx = q.x - lookPadX, dy = q.y - lookPadY;
+    lookPadX = q.x; lookPadY = q.y; lookPadMoved += Math.abs(dx) + Math.abs(dy);
+    wYaw -= dx / lookPadW * LOOK_YAW; wPitch = Math.min(0.9, Math.max(-0.9, wPitch - dy / lookPadH * LOOK_PITCH)); dirty = true;
   });
   const rel = (e, tap) => { if (e.pointerId !== lookPadId) return; lookPadId = null; gbLook.classList.remove('on'); if (tap && lookPadMoved < 8 && performance.now() - lookPadAt < 400) gbPress('A'); };
   gbLook.addEventListener('pointerup', (e) => rel(e, true)); gbLook.addEventListener('pointercancel', (e) => rel(e, false));
@@ -736,7 +740,7 @@ const OBST = {
       at([0.6, 1.0, 0.7, 1.1], 0.8, 0.9), at([1.75, 2.75, 1.2, 2.2], 2.25, 1.7), at([1.9, 2.2, -0.12, 0.32], 2.15, 0.1), at([1.0, 1.6, 1.65, 2.25], 1.3, 1.95), at([0.45, 0.95, -2.05, -1.55], 0.7, -1.8)],   // 다락: 로켓, 텐트, 돔 사다리, 삼각대 망원경, 지구본 탁자
   B: [at([1.7, 2.3, 1.2, 1.8], 2.0, 1.5), at([-0.95, 0.95, 1.7, 2.2], 0, 2.2), at([-0.95, 0.95, -2.2, -1.7], 0, -2.2)],      // 상자, 남·북 벽의 긴 의자 둘
 };
-const TABLES = [[-1.5, 1.3], [-0.6, 0.2], [-1.0, -1.2]].map(sc);     // 1층 둥근 탁자
+const TABLES = [[2.05, 0.77], [-0.6, 0.2], [-1.0, -1.2]].map(sc);     // 1층 둥근 탁자
 function blocked(x, z, y) {
   const lv = LEVEL(y);
   const inside = Math.abs(x) < 2.7 * S && Math.abs(z) < 2.2 * S;

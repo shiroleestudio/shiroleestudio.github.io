@@ -64,7 +64,7 @@ export function createCounterGame(ctx) {
   ring.rotation.x = Math.PI / 2; ring.renderOrder = 20; root.add(ring);
 
   // 손님(임시): 카운터 앞 찻집 쪽에 서 있는 둥근 몸통 + 머리. 주문이 생기면 나타난다
-  const guestSpots = [[2.75, -0.3], [3.35, 0.1], [2.15, -0.05], [2.8, 0.55]];   // 픽업 종 앞 찻집 쪽
+  const guestSpots = [[2.75, -0.3], [3.4, -0.1], [2.15, -0.05], [2.25, 0.6]];   // 픽업 종 앞 찻집 쪽
   const guestMeshes = guestSpots.map(([x, z]) => {
     const g = new THREE.Group(); g.position.set(x, 0.12, z); g.visible = false; root.add(g);
     const m = mat(0xffffff);
