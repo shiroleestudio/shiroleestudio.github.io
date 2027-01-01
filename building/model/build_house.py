@@ -901,18 +901,18 @@ def cup(g, x, y, z, col='cream'):
         cyl(g, col, (x, y, z + 0.055), 0.058, 0.09, r2=0.05, seg=12)
         box(g, col, (x + 0.075, y, z + 0.06), (0.03, 0.012, 0.05))
         cyl(g, 'coffee', (x, y, z + 0.098), 0.05, 0.005, seg=12)
-for (x, y, ns) in [(-1.5, -1.3, True), (-0.6, -0.2, False), (-1.0, 1.2, False)]:   # 서쪽 벽은 계단 자리: 탁자를 안쪽으로, 첫 탁자 의자는 앞뒤로
+for (x, y, ns) in [(2.05, -0.77, True), (-0.6, -0.2, False), (-1.0, 1.2, False)]:   # 첫 탁자는 동쪽 창가(2027-01-01 두호: 남서쪽에 있을 때 계단 입구를 가렸다). 남서쪽은 현관→계단 길이라 비워 둔다. building.js TABLES 와 같아야 한다
     with item((x, y, Zf)):
         table(g1, x, y, Zf)
         if ns:
-            chair(g1, x, y - 0.6, Zf, 0.0, 'plank2')
-            chair(g1, x, y + 0.6, Zf, math.pi, 'plank2')
+            chair(g1, x, y - 0.6, Zf, math.pi, 'plank2')        # 등받이(+y 쪽)가 탁자 반대편에 오게(2027-01-01: 앞뒤 의자 둘이 거꾸로였다)
+            chair(g1, x, y + 0.6, Zf, 0.0, 'plank2')
         else:
             chair(g1, x - 0.6, y, Zf, math.pi / 2, 'plank2')
             chair(g1, x + 0.6, y, Zf, -math.pi / 2, 'plank2')
         cup(g1, x + 0.12, y, Zf + 0.765)
         cyl(g1, 'jar', (x - 0.15, y + 0.08, Zf + 0.82), 0.03, 0.1, r2=0.02, seg=8)       # 작은 꽃병
-        sphere(g1, 'red' if x < -1 else 'sage', (x - 0.15, y + 0.08, Zf + 0.9), 0.035, seg=8)
+        sphere(g1, 'red' if ns else 'sage', (x - 0.15, y + 0.08, Zf + 0.9), 0.035, seg=8)
 # 펜던트 등
 for x in (1.2, 2.0):
     with item((x, 0.95, H1)):
